@@ -1,0 +1,20 @@
+{
+  "name": "joint_v3_p12_locked_transfer_v1",
+  "status": "frozen_before_val_evaluation",
+  "base": "FSC_TRAIN_OOF_V4",
+  "semantic": "frozen_A3",
+  "candidate": "P8_soft_router",
+  "reliability": "P11_semantic_risk",
+  "risk_training": "4fold_query_group_crossfit",
+  "router_C": 1.0,
+  "ridge_alpha": 100.0,
+  "max_log_correction": 1.3862943611198906,
+  "acceptance_rule": "predicted_mae_gain>0_and_predicted_mse_gain>0",
+  "official_test_used": false,
+  "nested_base_model_evaluation": false,
+  "source_sha256": {
+    "p11": "dcccee284d7de8bbff3e841a4f74f9d47ed3f58cce9cdc209ae924632a9c87b0",
+    "p8": "17e39b9ba1ab98b0f7bea5bdddc271e32ea3267347fc03a39b5562f0b21fc1b4"
+  },
+  "model_sha256": "890e6393d910476e2470d4cd851406e8144569c670a60c124984fc07319ec40d"
+}

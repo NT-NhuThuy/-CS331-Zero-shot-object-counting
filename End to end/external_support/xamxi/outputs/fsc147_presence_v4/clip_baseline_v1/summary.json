@@ -1,0 +1,53 @@
+{
+  "model": "ViT-B-32-quickgelu",
+  "pretrained": "openai",
+  "prompt": "a photo of {query}",
+  "train": {
+    "split": "train",
+    "all_auc": 0.9162203310492214,
+    "all_ap": 0.819454198485063,
+    "positive_vs_hard_auc": 0.8349438960834479,
+    "positive_vs_hard_ap": 0.8203775199938529,
+    "positive_vs_easy_auc": 0.9974967660149948,
+    "positive_vs_easy_ap": 0.9975625486246178,
+    "positive_mean": 0.29038202580157185,
+    "hard_negative_mean": 0.24170849031032385,
+    "easy_negative_mean": 0.17332180154905127,
+    "positive_median": 0.2919158637523651,
+    "hard_negative_median": 0.24158509075641632,
+    "easy_negative_median": 0.17339162528514862
+  },
+  "val": {
+    "split": "val",
+    "all_auc": 0.9524980711042957,
+    "all_ap": 0.9042660231545527,
+    "positive_vs_hard_auc": 0.9082522874647175,
+    "positive_vs_hard_ap": 0.9055093342973782,
+    "positive_vs_easy_auc": 0.9967438547438741,
+    "positive_vs_easy_ap": 0.996969458707699,
+    "positive_mean": 0.29208296142275186,
+    "hard_negative_mean": 0.22733463589130998,
+    "easy_negative_mean": 0.16761409398023486,
+    "positive_median": 0.29374462366104126,
+    "hard_negative_median": 0.22270643711090088,
+    "easy_negative_median": 0.16726189106702805
+  },
+  "threshold_protocol": "1st-percentile of TRAIN positive scores (~99% TRAIN recall)",
+  "threshold": 0.21845905661582948,
+  "train_threshold_metrics": {
+    "split": "train",
+    "threshold": 0.21845905661582948,
+    "positive_recall": 0.9898879475266467,
+    "hard_negative_rejection": 0.3047280677780814,
+    "easy_negative_rejection": 0.9480732440557529
+  },
+  "val_threshold_metrics": {
+    "split": "val",
+    "threshold": 0.21845905661582948,
+    "positive_recall": 0.9828926905132193,
+    "hard_negative_rejection": 0.4603421461897356,
+    "easy_negative_rejection": 0.9587869362363919
+  },
+  "test_used": false,
+  "important_note": "TRAIN/VAL negative labels are proxy absence labels."
+}

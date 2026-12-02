@@ -1,0 +1,19 @@
+{
+  "state": "locked_before_model_output",
+  "cases": [
+    "case_04",
+    "ownership_01"
+  ],
+  "caption_only_duplicate_branch_calls": 0,
+  "generation_calls_max": 21,
+  "generation_calls_pickup": 11,
+  "generation_calls_ownership": 10,
+  "output_tokens_max": 5440,
+  "input_tokens_max_per_call": 8192,
+  "input_tokens_aggregate_cap": 172032,
+  "vq_region_encodes_max": 6,
+  "vq_region_roundtrip_decodes_max": 6,
+  "vq_grounding_decodes_max": 4,
+  "joint_assignment_calls_included": 2,
+  "labels_read_by_task_generator": false
+}

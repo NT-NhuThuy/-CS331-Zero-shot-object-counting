@@ -1,0 +1,25 @@
+{
+  "status": "FROZEN_DECISION_POLICY_PASS",
+  "version": "UNICOUNT_V2_STRUCTURAL_FROZEN_V1",
+  "queries": 1301,
+  "policy_sha256": "8a4d8e86f7f9f2b5f10b091dbc7596039052584ef9346de3e520e7607a8304f8",
+  "reference_predictions_sha256": "ae8afa0e407fd7bfeeaa84de5dd25c3c251d294938d7efc328bbc89a7e976dc3",
+  "regression_predictions_sha256": "49156f6cb80300281f8d6bc9f173df880fe861cbee8c5a9b9735f5e2a9db9679",
+  "count_regression_pass": true,
+  "route_regression_pass": true,
+  "routes": {
+    "LOC_CORRECTION": 149,
+    "KEEP_BASELINE": 616,
+    "NATIVE_CORRECTION": 188,
+    "THU_JOINT_STRUCTURAL": 347,
+    "THU_PRESENCE_VETO": 1
+  },
+  "original_native_calls": 5144,
+  "potentially_avoidable_native_calls": 582,
+  "projected_native_calls": 4562,
+  "live_end_to_end_validated": false,
+  "actual_speedup_validated": false,
+  "certification_separate": true,
+  "independent_benchmark": false,
+  "gt_loaded": false
+}

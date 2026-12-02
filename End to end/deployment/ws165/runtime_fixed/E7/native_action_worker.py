@@ -1,0 +1,345 @@
+import os
+import sys
+import json
+import hashlib
+import importlib
+from pathlib import Path
+
+from PIL import Image
+
+work = Path(os.environ["WORK"])
+root = Path(os.environ["ROOT"])
+probe = work / "native_probe"
+
+smoke = Path(os.environ["E7"]) / "native_worker_runtime"
+
+smoke.mkdir(exist_ok=True)
+
+source = Path(
+    "/mlcv1/WorkingSpace/Personal/core_baotg/"
+    "thuy/ZOC/external/CycleGRPO"
+)
+
+source = Path(os.environ["CYCLE"]).resolve()
+images = Path(os.environ["FSC_IMAGES"]).resolve()
+
+def sha(raw):
+    return hashlib.sha256(raw).hexdigest()
+
+def load(path):
+    return json.loads(path.read_text())
+
+def save_locked(path, obj):
+
+    raw = json.dumps(obj, indent=2) + "\n"
+
+    if path.exists():
+        assert path.read_text() == raw
+    else:
+        path.write_text(raw)
+
+print("=== VERIFY ORIGINAL SOURCE ===")
+
+lock_path = probe / "runtime_lock.json"
+
+assert sha(lock_path.read_bytes()) == (
+    "58bf9637ec4ae733d52c42bf7fe6c36567"
+    "ea0b1651e82379c47acec02e5ceab7"
+)
+
+lock = load(lock_path)
+lock.update({'model_dir': '/data/work/core_baotg/mlcv1/thuy/ZOC/checkpoints/cyclegrpo_smoke_20261027/CycleGRPO-4B', 'vq_sam2_path': '/data/work/core_baotg/mlcv1/thuy/ZOC/checkpoints/cyclegrpo_smoke_20261027/SAMTok_aux/mask_tokenizer_256x2.pth', 'sam2_path': '/data/work/core_baotg/mlcv1/thuy/ZOC/checkpoints/cyclegrpo_smoke_20261027/SAMTok_aux/sam2.1_hiera_large.pt'})
+
+
+for name, expected in lock[
+    "adapter_files_sha256"
+].items():
+
+    assert sha(
+        (probe / name).read_bytes()
+    ) == expected
+
+    print("HASH PASS:", name)
+
+original_path = work / "identity_unary_original.py"
+
+assert sha(original_path.read_bytes()) == (
+    "6f82ec9792e45e4286d9d7df9928bfad3"
+    "1ff30768fc100830f6a14df4f8e3972"
+)
+
+print("ORIGINAL V14B UNARY HASH PASS")
+
+# Use the verified checkpoint preflight already performed.
+previous = load(
+    work / "recovered_runtime_report.json"
+)
+
+assert previous["verified_files"] == 21
+
+model = Path(lock["model_dir"])
+
+for name in lock["model_files_sha256"]:
+    assert (model / name).is_file(), name
+
+assert Path(lock["vq_sam2_path"]).is_file()
+assert Path(lock["sam2_path"]).is_file()
+
+assert (
+    source / "projects/transformers/vq_sam2"
+).is_dir()
+
+
+print("\n=== LOAD VERIFIED IMPLEMENTATION ===")
+
+# Bind the recovered adapter modules explicitly.
+sys.path[:0] = [str(probe), str(work)]
+
+native = importlib.import_module("run_native_smoke")
+bridge = importlib.import_module("native_bridge")
+parser = importlib.import_module("capability_parser")
+
+assert Path(native.__file__).resolve() == (
+    probe / "run_native_smoke.py"
+).resolve()
+
+assert Path(bridge.__file__).resolve() == (
+    probe / "native_bridge.py"
+).resolve()
+
+assert Path(parser.__file__).resolve() == (
+    probe / "capability_parser.py"
+).resolve()
+
+# Original loader expects its source at the old
+# workspace-relative location. Bind the actual path.
+native.SOURCE = source
+
+common = importlib.import_module("common")
+
+assert Path(common.__file__).resolve() == (
+    work / "common.py"
+).resolve()
+
+saved_path = list(sys.path)
+
+original = importlib.import_module(
+    "identity_unary_original"
+)
+
+sys.path[:] = saved_path
+
+assert Path(original.__file__).resolve() == (
+    original_path.resolve()
+)
+
+assert original.SEED == 0
+assert original.MAX_NEW_TOKENS == 8
+
+# New transfer workspace, not historical V14B output.
+original.HERE = smoke
+original.CAP = probe
+
+# Do not invoke the historical Git-based runtime gate.
+# Use the separately verified asset lock for this smoke.
+original.runtime = lambda: lock
+
+print("ORIGINAL LOADERS AND VERIFIER BOUND")
+print("HISTORICAL GIT GATE: NOT EXECUTED")
+
+
+
+import time
+import torch
+
+stage = sys.argv[1]
+
+request_path = Path(sys.argv[2]).resolve()
+job = request_path.parent
+
+req = load(request_path)
+
+assert req["uses_gt"] is False
+
+op = req["op"]
+
+assert op in {
+    "REGION_SEMANTIC",
+    "REGION_WHOLE",
+    "PAIR_IDENTITY"
+}
+
+image = Path(req["image_path"]).resolve()
+
+assert image.is_relative_to(images)
+
+assert sha(image.read_bytes()) == req["image_sha256"]
+
+with Image.open(image) as im:
+    width, height = im.size
+
+regions = req["regions"]
+
+assert len(regions) == (
+    2 if op == "PAIR_IDENTITY" else 1
+)
+
+assert len({
+    r["candidate_id"] for r in regions
+}) == len(regions)
+
+for region in regions:
+    x0, y0, x1, y1 = region["box_xyxy"]
+
+    assert 0 <= x0 < x1 <= width
+    assert 0 <= y0 < y1 <= height
+
+free, total = torch.cuda.mem_get_info()
+free_gib = free / 1024**3
+
+print("FREE VRAM:", round(free_gib, 2))
+
+assert free_gib >= 12, "VRAM gate failed"
+
+torch.manual_seed(original.SEED)
+
+request_sha = sha(request_path.read_bytes())
+
+if stage == "encode":
+
+    import inspect
+
+    from projects.transformers.vq_sam2 import VQ_SAM2
+
+    actual = Path(
+        inspect.getfile(VQ_SAM2)
+    ).resolve()
+
+    assert actual.is_relative_to(source)
+
+    print("SAMTOK SOURCE:", actual)
+
+    model = native.load_vq(lock)
+
+    started = time.monotonic()
+
+    encodings = []
+
+    with torch.inference_mode():
+
+        for region in regions:
+
+            result = bridge.encode_rectangle_region_native(
+                str(image),
+                region["box_xyxy"],
+                model
+            )
+
+            tokens = result["mask_tokens"]
+
+            parsed = parser.parse_native_mask_tokens(tokens)
+
+            assert parsed["status"] == "mask_tokens_valid"
+
+            encodings.append({
+                "candidate_id": region["candidate_id"],
+                "mask_tokens": tokens
+            })
+
+    save_locked(
+        job / "encodings.json",
+        {
+            "request_sha256": request_sha,
+            "encodings": encodings,
+            "wall_seconds": time.monotonic() - started,
+            "peak_vram_gib":
+                torch.cuda.max_memory_allocated() / 1024**3
+        }
+    )
+
+    print("NATIVE ACTION ENCODE PASS")
+
+elif stage == "infer":
+
+    encoded = load(job / "encodings.json")
+
+    assert encoded["request_sha256"] == request_sha
+
+    records = encoded["encodings"]
+
+    assert [
+        r["candidate_id"] for r in records
+    ] == [
+        r["candidate_id"] for r in regions
+    ]
+
+    model, processor = native.load_qwen(lock)
+
+    image_ref = parser.clean_jpeg_data_url(
+        str(image)
+    )
+
+    kind = {
+        "REGION_SEMANTIC": "semantic",
+        "REGION_WHOLE": "whole",
+        "PAIR_IDENTITY": "same"
+    }[op]
+
+    other = (
+        records[1]["mask_tokens"]
+        if kind == "same" else None
+    )
+
+    messages = original.message(
+        records[0]["mask_tokens"],
+        req["query"],
+        image_ref,
+        kind,
+        other
+    )
+
+    started = time.monotonic()
+
+    with torch.inference_mode():
+
+        result = bridge.generate_native_message(
+            model,
+            processor,
+            messages,
+            original.MAX_NEW_TOKENS
+        )
+
+    verdict = original.strict_parse(
+        result["raw_response"],
+        result["output_tokens"]
+    )
+
+    assert verdict in {"YES", "NO", "UNKNOWN"}
+
+    output = {
+        "status": "NATIVE_ACTION_COMPLETE",
+        "origin": "REAL_CYCLEGRPO_NATIVE_V14B",
+        "request_sha256": request_sha,
+        "runtime_lock_sha256": sha(lock_path.read_bytes()),
+        "op": op,
+        "verdict": verdict,
+        "raw_response": result["raw_response"],
+        "output_tokens": result["output_tokens"],
+        "generation_attempts": 1,
+        "sam_tokenizer_regions": len(records),
+        "encode_wall_seconds": encoded["wall_seconds"],
+        "generation_wall_seconds": time.monotonic() - started,
+        "encode_peak_vram_gib": encoded["peak_vram_gib"],
+        "generation_peak_vram_gib":
+            torch.cuda.max_memory_allocated() / 1024**3,
+        "historical_runtime_parity": False,
+        "uses_gt": False
+    }
+
+    save_locked(job / "result.json", output)
+
+    print(json.dumps(output, indent=2))
+    print("NATIVE ACTION INFERENCE PASS")
+
+else:
+    raise ValueError(stage)

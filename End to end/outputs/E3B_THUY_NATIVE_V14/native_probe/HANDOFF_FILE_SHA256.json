@@ -1,0 +1,61 @@
+{
+  "schema": "cyclegrpo_recovered_source_handoff_v1",
+  "source_zip_sha256": "296eb8e31aa716f881d0f316c3cd299fa566be8c148a6b86716bfe45654ba9b5",
+  "historical_runtime_lock_sha256": "58bf9637ec4ae733d52c42bf7fe6c36567ea0b1651e82379c47acec02e5ceab7",
+  "source_recovery_validated": true,
+  "native_runtime_reproduced": false,
+  "files": {
+    "native_bridge.py": {
+      "bytes": 7087,
+      "sha256": "ab9c1addc7cfb9230da2a106209e2a13aa4713dab51ba1312ad57b1077680e20"
+    },
+    "capability_parser.py": {
+      "bytes": 13870,
+      "sha256": "5df0b30460c5a0881571934c6f716a816043c33690c06d1ec48d45f7381b6031"
+    },
+    "run_native_smoke.py": {
+      "bytes": 13581,
+      "sha256": "b5c050e86c3fbee892f17ed501e8d252c95be86c18a90d60b688323f311ceef6"
+    },
+    "runtime_gate.py": {
+      "bytes": 4814,
+      "sha256": "1d729a180321d5a474f12336e10959649a47dd2a03cc214d3ca81101c6cc04fc"
+    },
+    "prepare_manifest.py": {
+      "bytes": 5116,
+      "sha256": "c1129229c118022f34b3ce995dbbf8357422c5b919e319c82692422e18c81b18"
+    },
+    "prepare_smoke_tasks.py": {
+      "bytes": 2394,
+      "sha256": "629a4cb7bdf8c3f3150abf3a296c78ef393a57202b8c68cf54aaa9eccaaa79e6"
+    },
+    "freeze_smoke_outputs.py": {
+      "bytes": 5356,
+      "sha256": "025af6674c7bb90861c418d06315297ae5f2d947da5bf8630e24b7f2e8e00482"
+    },
+    "create_runtime_lock.py": {
+      "bytes": 2873,
+      "sha256": "fd7e21f33c2efc2c1f5115918da27dcdc390132623fc94181f50a15eca55e164"
+    },
+    "capability_schema.json": {
+      "bytes": 3113,
+      "sha256": "6c22170249566599dcec02ab833d9552d9be859c5c094b602f3827b21c7c65cf"
+    },
+    "native_source_manifest.json": {
+      "bytes": 909,
+      "sha256": "8cf2c86bf716ff26553aa84686d3875e7506163dfa032b46e5bc082e89e25f10"
+    },
+    "runtime_lock.json": {
+      "bytes": 3142,
+      "sha256": "58bf9637ec4ae733d52c42bf7fe6c36567ea0b1651e82379c47acec02e5ceab7"
+    },
+    "runtime_lock.example.json": {
+      "bytes": 1131,
+      "sha256": "38ac4ad6b1ccbec5877d2c3a4f23335de9b2ee15732e9fa8fdd6d25edc24cf84"
+    },
+    "smoke_budget.json": {
+      "bytes": 530,
+      "sha256": "18bfbf74160af830de4819f3510df2d3a52d1f47841cd43159e5d86670f199f8"
+    }
+  }
+}

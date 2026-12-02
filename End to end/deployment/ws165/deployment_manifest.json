@@ -1,0 +1,14 @@
+{
+  "profile": "WS165_OFFLINE_RUNTIME_V1",
+  "original_lock_sha256": "58bf9637ec4ae733d52c42bf7fe6c36567ea0b1651e82379c47acec02e5ceab7",
+  "original_native_worker_sha256": "c74177544a0f6972eaaae179745be6624032b0f29961b5fb4346aa4cf00cba53",
+  "derived_native_worker_sha256": "a49a7ecb4a1377b591636301cc47557efa96a792663eb12f24a6bc2daaab3e79",
+  "derived_recovery_worker_sha256": "3176eaa2401d472141e580e9c735c4f80c462e0167a872f8b6abbad1d02de2e8",
+  "native_paths": {
+    "model_dir": "/data/work/core_baotg/mlcv1/thuy/ZOC/checkpoints/cyclegrpo_smoke_20261027/CycleGRPO-4B",
+    "vq_sam2_path": "/data/work/core_baotg/mlcv1/thuy/ZOC/checkpoints/cyclegrpo_smoke_20261027/SAMTok_aux/mask_tokenizer_256x2.pth",
+    "sam2_path": "/data/work/core_baotg/mlcv1/thuy/ZOC/checkpoints/cyclegrpo_smoke_20261027/SAMTok_aux/sam2.1_hiera_large.pt"
+  },
+  "original_source_modified": false,
+  "gt_used": false
+}

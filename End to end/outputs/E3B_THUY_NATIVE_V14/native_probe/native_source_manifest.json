@@ -1,0 +1,18 @@
+{
+  "source": "external/CycleGRPO",
+  "upstream": "https://github.com/devinxzhang/CycleGRPO",
+  "commit": "a0a45c561310201a6078f58f60928f03a71a2e67",
+  "working_tree_at_audit": "clean",
+  "source_files_sha256": {
+    "evaluation/gar/qwen3vl_gar_vqa_infer.py": "ab737a9fd6162b72874d0524ad7b2212223c8a31ce68282326d30daab4689b6a",
+    "evaluation/gar/qwen3vl_gar_detail_infer.py": "48162cac73c7e3a0ca687c86396c29d7e2246f5cffb6d1a820c9bd63ae4a450c",
+    "evaluation/dlc_bench/inference.py": "e93d10197bad604f400e78e9b79c11d5f4e92aa61786f415adc8c330bf299c95",
+    "evaluation/groundingsuite/qwen3vl_groundingsuite_infer.py": "0935aa4e8a873da69907d941152a6a03a9f2a9051209abd2a8f250c1f3e2cbb4"
+  },
+  "weights_downloaded_for_this_probe": false,
+  "checkpoint_revision": null,
+  "checkpoint_sha256": null,
+  "vq_sam2_checkpoint_sha256": null,
+  "sam2_checkpoint_sha256": null,
+  "runtime_roundtrip_verified": false
+}
