@@ -1,0 +1,41 @@
+# Model weights
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.bin
+*.joblib
+*.onnx
+*.pkl
+*.npy
+*.npz
+
+# Runtime artifacts
+*.log
+*.zip
+*.receipt.json
+**/generalized_sessions/
+**/low_vram_sessions/
+**/native_action_runs/
+**/integrated_recovery_runs/
+**/feedback_batch/
+**/native_worker_runtime/
+
+# Environment
+.venv/
+venv/
+__pycache__/
+*.pyc
+.env
+.env.*
+.pytest_cache/
+cache/
+logs/
+
+# Datasets
+/data/
+/datasets/
+
+# Local deployment and credentials
+*.pem
+*.key

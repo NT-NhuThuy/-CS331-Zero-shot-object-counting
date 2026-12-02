@@ -1,0 +1,21 @@
+{
+  "cycle_source_commit": "a0a45c561310201a6078f58f60928f03a71a2e67",
+  "smoke_tasks_sha256": "2dcd1f24241f34ed997267d3a8c294f77f5d4f714fe117d8675c7ac9b0e86ff8",
+  "cases_input_sha256": "6d681e611f6f0f4ecc6f3ab37cb6fb5eebc9de484213c1f8d91bc9abe2191629",
+  "ownership_case_input_sha256": "b49655e85837f4f4baf1ef79e4adc84d63f8c56efabb9d6fa5f47e0f19e6d346",
+  "adapter_files_sha256": {
+    "capability_parser.py": "5df0b30460c5a0881571934c6f716a816043c33690c06d1ec48d45f7381b6031",
+    "native_bridge.py": "ab9c1addc7cfb9230da2a106209e2a13aa4713dab51ba1312ad57b1077680e20",
+    "run_native_smoke.py": "b5c050e86c3fbee892f17ed501e8d252c95be86c18a90d60b688323f311ceef6",
+    "capability_schema.json": "6c22170249566599dcec02ab833d9552d9be859c5c094b602f3827b21c7c65cf",
+    "freeze_smoke_outputs.py": "025af6674c7bb90861c418d06315297ae5f2d947da5bf8630e24b7f2e8e00482"
+  },
+  "model_dir": null,
+  "model_revision": null,
+  "model_files_sha256": {},
+  "vq_sam2_path": null,
+  "vq_sam2_sha256": null,
+  "sam2_path": null,
+  "sam2_sha256": null,
+  "smoke_budget_sha256": "18bfbf74160af830de4819f3510df2d3a52d1f47841cd43159e5d86670f199f8"
+}

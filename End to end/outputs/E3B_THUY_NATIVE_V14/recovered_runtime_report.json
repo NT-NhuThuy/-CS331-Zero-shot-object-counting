@@ -1,0 +1,20 @@
+{
+  "status": "HOLD_MISSING_NATIVE_RUNTIME",
+  "verified_files": 21,
+  "blockers": [
+    "/mlcv1/WorkingSpace/Personal/core_baotg/thuy/ZOC/external/CycleGRPO/evaluation/gar/qwen3vl_gar_vqa_infer.py",
+    "/mlcv1/WorkingSpace/Personal/core_baotg/thuy/ZOC/external/CycleGRPO/evaluation/gar/qwen3vl_gar_detail_infer.py",
+    "/mlcv1/WorkingSpace/Personal/core_baotg/thuy/ZOC/external/CycleGRPO/evaluation/dlc_bench/inference.py",
+    "/mlcv1/WorkingSpace/Personal/core_baotg/thuy/ZOC/external/CycleGRPO/evaluation/groundingsuite/qwen3vl_groundingsuite_infer.py",
+    "dependency:hydra"
+  ],
+  "historical_smoke_inputs_missing": [
+    "smoke_tasks.jsonl",
+    "cases_input.jsonl",
+    "ownership_case_input.jsonl"
+  ],
+  "historical_commit_verified": false,
+  "native_inference_verified": false,
+  "gpu_calls": 0,
+  "downloads": 0
+}

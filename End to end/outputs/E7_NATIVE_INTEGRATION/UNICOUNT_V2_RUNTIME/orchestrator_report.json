@@ -1,0 +1,14 @@
+{
+  "status": "ADAPTIVE_ORCHESTRATOR_PASS",
+  "queries": 1301,
+  "count_parity": true,
+  "route_parity": true,
+  "early_exit_queries": 149,
+  "native_provider_invocations": 1152,
+  "original_native_calls": 5144,
+  "projected_native_calls": 4562,
+  "provider_mode": "FROZEN_EVIDENCE_REPLAY",
+  "live_provider_execution": false,
+  "actual_gpu_speedup_validated": false,
+  "gt_loaded": false
+}

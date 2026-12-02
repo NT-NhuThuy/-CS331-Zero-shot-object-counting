@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CycleGRPO capability diagnostic: requested output, not native guarantee",
+  "oneOf": [
+    {"$ref": "#/$defs/observation"},
+    {"$ref": "#/$defs/joint_assignment"}
+  ],
+  "$defs": {
+    "bbox": {
+      "type": "array", "prefixItems": [{"type": "number"}, {"type": "number"}, {"type": "number"}, {"type": "number"}],
+      "minItems": 4, "maxItems": 4
+    },
+    "region_type": {"enum": ["whole_object", "part", "multiple_objects", "background", "unclear"]},
+    "ambiguity": {"enum": ["clear", "uncertain", "unresolved"]},
+    "observation": {
+      "type": "object", "required": ["schema_version", "stage", "proposal_id", "region_type", "referent_text", "ambiguity"],
+      "properties": {
+        "schema_version": {"const": 1}, "stage": {"const": "region_observation"},
+        "proposal_id": {"type": "string"}, "region_type": {"$ref": "#/$defs/region_type"},
+        "referent_text": {"type": "string"}, "ambiguity": {"$ref": "#/$defs/ambiguity"},
+        "owner_description": {"type": ["string", "null"], "description": "Text only; never a bound owner ID"},
+        "raw_response": {"type": "string", "readOnly": true, "description": "Adapter-populated verbatim model response"},
+        "parse_status": {"type": "string", "readOnly": true},
+        "ownership_status": {"type": "string", "readOnly": true}
+      }, "additionalProperties": false
+    },
+    "referent": {
+      "type": "object", "required": ["referent_id", "region_type", "referent_text", "parent_id", "ambiguity", "localization"],
+      "properties": {
+        "referent_id": {"type": "string"}, "region_type": {"$ref": "#/$defs/region_type"},
+        "referent_text": {"type": "string"}, "parent_id": {"type": ["string", "null"]},
+        "ambiguity": {"$ref": "#/$defs/ambiguity"},
+        "localization": {
+          "type": ["object", "null"], "properties": {
+            "bbox_xyxy": {"$ref": "#/$defs/bbox"},
+            "mask_tokens": {"type": ["string", "null"]},
+            "source": {"enum": ["native_grounding", "manual_fixture", "unverified"]}
+          }, "additionalProperties": false
+        }
+      }, "additionalProperties": false
+    },
+    "binding": {
+      "type": "object", "required": ["proposal_id", "referent_id"],
+      "properties": {"proposal_id": {"type": "string"}, "referent_id": {"type": ["string", "null"]}},
+      "additionalProperties": false
+    },
+    "joint_assignment": {
+      "type": "object", "required": ["schema_version", "stage", "referents", "bindings"],
+      "properties": {
+        "schema_version": {"const": 1}, "stage": {"const": "joint_assignment"},
+        "referents": {"type": "array", "items": {"$ref": "#/$defs/referent"}},
+        "bindings": {"type": "array", "items": {"$ref": "#/$defs/binding"}},
+        "raw_response": {"type": "string", "readOnly": true, "description": "Adapter-populated verbatim model response"},
+        "parse_status": {"type": "string", "readOnly": true},
+        "semantic_correctness": {"type": "string", "readOnly": true}
+      }, "additionalProperties": false
+    }
+  }
+}
