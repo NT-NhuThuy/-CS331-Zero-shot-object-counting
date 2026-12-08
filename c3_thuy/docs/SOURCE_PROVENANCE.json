@@ -1,0 +1,25 @@
+{
+  "archive_sha256": "61ecf4fe4f6456d88f9644aaefaab42c0442a231932a4ed1a4158788e41fbc24",
+  "changes": [
+    "Extracted active functions from archived source; excluded historical benchmark imports and branches.",
+    "F3 return schema only; single-image orchestration and relocated asset locks are new.",
+    "Original detector and verifier computations preserved by source extraction; full neural parity not run."
+  ],
+  "original_mucca_report_sha256": "b5a8d974e1dff05fe816abae2c0119bc3edfa8faaafdf096a391507c3d63c6f7",
+  "original_source_hashes": {
+    "FQIE/methods/fqie_consolidated_v1.py": "6429e0b301e5a080efc055e1655e01264d1fc4eee84ea9d4410ba2f597e50fd5",
+    "FQIE/methods/fqie_final2_mucca.py": "39e78a5f105fb8d5637f68bab4cacadcff16b557db62737365133c4ef62b0c79",
+    "FQIE/methods/resume_mucca_long_context_v1.py": "81cf8d4a6010ade03e1c6efdfaf8f9ade38d44e67db031255646e2fa4d0a66b1",
+    "UNICOUNT_V2_RUN/THUY_COUNTING_RESEARCH_BACKUPS/FQIEPP_NATIVE_V2/core.py": "d57f8bbeb5bc77fe00c5b8c35964954e26195f585530a35b99700ce865cfa739",
+    "UNICOUNT_V2_RUN/THUY_COUNTING_RESEARCH_BACKUPS/FQIEPP_NATIVE_V2/prepare.py": "5ed60607e809c3b56d73d7d02310600da9ecbd5aa0953dc566635eab1df19364",
+    "UNICOUNT_V2_RUN/THUY_COUNTING_RESEARCH_BACKUPS/FQIEPP_NATIVE_V2/reference/capability_parser.py": "5df0b30460c5a0881571934c6f716a816043c33690c06d1ec48d45f7381b6031",
+    "UNICOUNT_V2_RUN/THUY_COUNTING_RESEARCH_BACKUPS/FQIEPP_NATIVE_V2/reference/native_bridge.py": "ab9c1addc7cfb9230da2a106209e2a13aa4713dab51ba1312ad57b1077680e20",
+    "UNICOUNT_V2_RUN/THUY_COUNTING_RESEARCH_BACKUPS/FQIEPP_NATIVE_V2/run.py": "dfef26c387bb775b38108e972242c93329894217dcb13ae42a24dbdd2709187b",
+    "UNICOUNT_V2_RUN/THUY_COUNTING_RESEARCH_BACKUPS/FQIEPP_NATIVE_V2/runtime.py": "7bd135ada802571aaf0f4a931f55879e38a42c6df1a86e64ea16ebad4d757f90",
+    "UNICOUNT_V2_RUN/THUY_COUNTING_RESEARCH_BACKUPS/ecir_pseudo3_baseline_v1.py": "ca15b984f90f76e48f28ad669e05279b15480fea4e45c1bdc431fc38b22b6324",
+    "UNICOUNT_V2_RUN/THUY_COUNTING_RESEARCH_BACKUPS/legacy/thuy/src/zoc/backends/countgd_grounding/backend.py": "600d17c9a6e55333706485e0459dec7cc24135e59a36f0aa2af41b8c9749cb28",
+    "UNICOUNT_V2_RUN/THUY_COUNTING_RESEARCH_BACKUPS/legacy/thuy/src/zoc/backends/countgd_grounding/io.py": "7245dedd20da7b388448c8c22d88c16384d25fe4a1fd4c7308107c7dfeef62b4",
+    "UNICOUNT_V2_RUN/THUY_COUNTING_RESEARCH_BACKUPS/src/countlab/integrations/countgd_native.py": "d85d71160fda37fd5a6e3a7c17c715f504f7ce03f2497713a0d5726079dde34b",
+    "UNICOUNT_V2_RUN/THUY_COUNTING_RESEARCH_BACKUPS/src/countlab/integrations/recovery.py": "55162b2095e47293f53761e73fa541015dbd699c5fd4c6b8d97a5395a47c83de"
+  }
+}

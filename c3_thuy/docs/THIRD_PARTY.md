@@ -1,0 +1,7 @@
+# Third-party dependencies and publication gate
+
+This project uses frozen CountGD++ (application model), BERT, CycleGRPO-4B, SAMTok and SAM2. Model weights and upstream repositories are NOT redistributed by this release candidate. The original input ZIP contained part of CycleGRPO's Python tree but no complete license or required SAM2 YAML configuration files. The exact tested snapshot must be provided separately. See configs/assets.lock.json, including the original observed hashes (the recorded historical CycleGRPO commit alone does not establish exact parity). Do not assume a fresh checkout is compatible.
+
+CycleGRPO source recorded in archive: https://github.com/devinxzhang/CycleGRPO ; model https://huggingface.co/XinNUS/CycleGRPO-4B ; auxiliary assets https://huggingface.co/zhouyik/Qwen3-VL-4B-SAMTok . Revisions and file hashes are in the lock. CountGD++ source in original experiment is a restored local checkout; exact upstream commit and full source snapshot are absent. Four source hashes and the checkpoint hash are known. Full BERT file hashes are unavailable in the archive.
+
+No license is assigned on behalf of the author. Confirm authorship, institutional/group permissions, attribution and applicable upstream licenses before making this repository public. Keep a private repository until those checks and fresh GPU parity succeed. The extracted local adapters may incorporate shared work; confirm permission before publication.
