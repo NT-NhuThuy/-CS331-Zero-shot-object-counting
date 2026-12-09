@@ -1,0 +1,6 @@
+gradio>=5,<7
+Pillow>=9
+pytest>=7
+pandas>=2
+# Python online packages already specified in group pyproject.toml [online]
+# Do not install a second torch build into a preconfigured CUDA environment.
