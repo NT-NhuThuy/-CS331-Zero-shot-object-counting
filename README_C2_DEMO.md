@@ -128,6 +128,16 @@ Select **Canonical B0 + live C2** for a known public cohort, or **Full live E2E*
 
 ## GitHub handoff
 
+C2 latency profiling and opt-in persistent model sessions are documented in
+[`C2_LATENCY_OPTIMIZATION.md`](docs/c2/C2_LATENCY_OPTIMIZATION.md).
+App/CLI default to the original sequential lifecycle; enable `--model-policy
+split-resident` (T4 x2), `resident` or `auto` only after reviewing GPU placement,
+memory and the matched-output benchmark. The Gradio session can reuse models
+between clicks; predictions are never cached. `timings.json` records stage wall
+time, cold/warm state, model loads, placement and CUDA peaks. GPU speedup versus
+the reported 253 seconds is **NOT_MEASURED**. Existing scientific limitations
+remain. B0>3 is explicitly `V7.5 NOT_TRIGGERED_BY_GATE`.
+
 The review target is `main` with a **non-draft** PR from `feature/c2-v7-v75-gradio-evidence-20261209`. The PR body is `PR_C2_DEMO.md`; no force push or automatic merge is authorized. Publication is confirmed only by GitHub's actual branch/PR state. Earlier handoff reports describe their generation-time Git status.
 
 The original V4/V5 evidence archives remain outside Git; only their supplied reports and SHA/size manifest are included. They were not supplied in this source package, so the integration does not claim an independent re-audit of those raw archives. The historical replay JSON is the explicitly provided GT-free diagnostic fixture, not a canonical benchmark result. Shared `src/countlab/`, canonical B0, notebooks, evaluator and protocol remain unchanged.

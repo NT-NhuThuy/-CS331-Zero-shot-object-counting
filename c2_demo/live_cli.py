@@ -2,10 +2,9 @@
 from __future__ import annotations
 import argparse
 import json
-import traceback
 from pathlib import Path
 from .live import run_live
-from .contracts import atomic_json
+from .model_session import ModelSession, POLICIES
 
 
 def main(argv=None):
@@ -19,22 +18,25 @@ def main(argv=None):
     p.add_argument('--out-dir', type=Path, required=True)
     p.add_argument('--mode', choices=['frozen-b0', 'full-live'], default='frozen-b0')
     p.add_argument('--b0-directory', type=Path)
+    p.add_argument('--model-policy', choices=POLICIES, default='sequential')
+    p.add_argument('--hf-cache-dir', type=Path)
+    p.add_argument('--offline', action='store_true')
     a = p.parse_args(argv)
+    session = ModelSession(a.model_policy, cache_dir=a.hf_cache_dir, offline=a.offline)
     try:
         result = run_live(image_path=a.image, query=a.query, query_id=a.query_id,
                           source_repo=a.repo, official_config=a.official_config,
                           qwen_revision=a.qwen_revision, out_dir=a.out_dir,
-                          mode=a.mode, b0_directory=a.b0_directory)
+                          mode=a.mode, b0_directory=a.b0_directory, session=session)
     except Exception as e:
         # Expose genuine failure, never convert to a replay prediction.
         # Never overwrite a completed run or an existing failure record.
-        a.out_dir.mkdir(parents=True, exist_ok=True)
-        if not (a.out_dir/'prediction.json').exists() and not (a.out_dir/'FAILED.json').exists():
-            atomic_json(a.out_dir/'FAILED.json', {'status':'FAILED_REAL_INFERENCE',
-                        'error_type':type(e).__name__, 'error':str(e),
-                        'traceback':traceback.format_exc()[-12000:]})
+        # run_live owns failure artifacts only after creating a fresh directory.
+        # In particular, do not write into a pre-existing evidence directory.
         print(f'BLOCKED: {type(e).__name__}: {e}', flush=True)
         return 2
+    finally:
+        session.close()
     print(json.dumps({'status':'EXECUTED_LIVE_NOT_PARITY_CERTIFIED',
                       'count':result['count'], 'output':str(a.out_dir)}, ensure_ascii=False))
     return 0

@@ -6,38 +6,23 @@ parity test. GT never enters the inference path. No replay/mock fallbacks.
 """
 from __future__ import annotations
 import ast
-import gc
-import hashlib
 import inspect
+import importlib.metadata
 import json
 import os
-import tempfile
-import time
+import sys
 from pathlib import Path
 
 from .contracts import (V7_SHA, V75_SHA, atomic_json, compose, no_gt, sha256, v75_gate, validate_instances)
 from .frozen import load_frozen_b0
 from .source_loader import original_namespace
+from .timing import RequestTimings, stage
+from .model_session import ModelSession, load_qwen
 
 
-def _cleanup(obj=None):
-    if obj is not None:
-        del obj
-    gc.collect()
-    try:
-        import torch
-        if torch.cuda.is_available():
-            torch.cuda.empty_cache()
-    except ImportError:
-        pass
-
-
-def _qwen(original: dict, revision: str):
-    """Use existing repo's actual Qwen3-VL loader, not a dummy generator."""
-    from countlab.integrations.qwen_unary import QwenRegionUnary
-    if not revision or revision in {'main', 'latest', 'PENDING', 'REPLACE_WITH_EXACT_COMMIT_SHA'}:
-        raise ValueError('Exact Qwen revision required; cannot use moving main')
-    q = QwenRegionUnary(model_id='Qwen/Qwen3-VL-4B-Instruct', revision=revision)
+def _qwen(original: dict, revision: str, **kwargs):
+    """Same shared Qwen generator and FP16; persistent pinned HF disk cache."""
+    q = load_qwen(revision, **kwargs)
     original.update(qwen_processor=q.processor, qwen_model=q.model,
                     processor=q.processor, model=q.model)
     return q
@@ -54,21 +39,19 @@ def _official(config):
     return OfficialCountGD(config)
 
 
-def _release_qwen(q, ns):
-    for k in ('qwen_processor', 'qwen_model', 'processor', 'model'):
-        ns.pop(k, None)
-    if q is not None:
-        if hasattr(q, 'generator'):
-            q.generator = None
-        if hasattr(q, 'model'):
-            del q.model
-        if hasattr(q, 'processor'):
-            del q.processor
-        del q
-    _cleanup()
+def _verify_runtime_flags(config):
+    # A reused model skips _official(); fail closed if another library changed
+    # global flags. Never silently change a frozen runtime on a cache hit.
+    import torch
+    actual = dict(matmul_allow_tf32=torch.backends.cuda.matmul.allow_tf32,
+                  cudnn_allow_tf32=torch.backends.cudnn.allow_tf32,
+                  cudnn_benchmark=torch.backends.cudnn.benchmark,
+                  deterministic_algorithms=torch.are_deterministic_algorithms_enabled())
+    if actual != config['protocol']['runtime_flags']:
+        raise RuntimeError('CountGD runtime flags changed since model load')
 
 
-def _verify_v7(ns, image, target, baseline):
+def _verify_v7(ns, image, target, baseline, profile=None):
     """Run exact V7 contact-sheet Qwen calls and frozen decision evidence."""
     candidates = sorted(baseline, key=lambda c: (-float(c['confidence']), c['candidate_id']))[:80]
     rows = [{'candidate_id': c['candidate_id'], 'box_json': json.dumps(c['box_xyxy']),
@@ -78,7 +61,8 @@ def _verify_v7(ns, image, target, baseline):
     raws = []
     for start in range(0, len(rows), 12):
         chunk = rows[start:start + 12]
-        raw, _ = ns['qwen_verify_sheet'](image, target, chunk)
+        with stage(profile, 'v7_sheet_verify', gpu=True):
+            raw, _ = ns['qwen_verify_sheet'](image, target, chunk)
         qcalls += 1
         parsed = ns['parse_sheet_output'](raw, len(chunk))
         raws.append(raw)
@@ -90,7 +74,8 @@ def _verify_v7(ns, image, target, baseline):
     decision = 'NONE'; confounder = ''; rep_box = None; discovery_raw = ''
     if rejected:
         subset = rejected[:6]
-        discovery_raw, obj, _ = ns['qwen_discover_confounder'](image, target, subset)
+        with stage(profile, 'confounder_discovery', gpu=True):
+            discovery_raw, obj, _ = ns['qwen_discover_confounder'](image, target, subset)
         qcalls += 1
         if not isinstance(obj, dict):
             raise RuntimeError('Malformed V7 discovery JSON: refuse silent fallback')
@@ -107,7 +92,8 @@ def _verify_v7(ns, image, target, baseline):
     if baseline:
         keep_sheet = ns['make_sheet'](image, kept[:6], 'V4 KEEP candidates', 6)
         reject_sheet = ns['make_sheet'](image, rejected[:6], 'V4 REJECT candidates', 6)
-        router_raw = ns['qwen_route_evidence'](image, target, keep_sheet, reject_sheet)
+        with stage(profile, 'router', gpu=True):
+            router_raw = ns['qwen_route_evidence'](image, target, keep_sheet, reject_sheet)
         qcalls += 1
         obj = ns['extract_json_object'](router_raw)
         if not isinstance(obj, dict):
@@ -187,7 +173,7 @@ def _feedback(ns, evidence, image_path, target, provider):
     return evidence
 
 
-def _tile(ns, image_path, target, provider, image_id, out_dir):
+def _tile(ns, image_path, target, provider, image_id, out_dir, profile=None):
     from PIL import Image
     from tempfile import TemporaryDirectory
     image = Image.open(image_path).convert('RGB')
@@ -199,13 +185,21 @@ def _tile(ns, image_path, target, provider, image_id, out_dir):
                 raise ValueError('V7.5 CountGD invocation differs from frozen protocol')
             im.save(tmp, format='PNG')
             candidates = provider.infer(tmp, tgt, role='rescue', view_id=f'tile_{cost["tile_calls"]+1:06d}', image_id=image_id)
+            if profile is not None:
+                profile.capture_peaks()
             cost['tile_calls'] += 1
             cost['detector_forwards'] += provider.runs[-1]['detector_calls']
             return [x['box_xyxy'] for x in candidates], [x['confidence'] for x in candidates], None
         ns['countgd_namespace'] = {'count': count_adapter}
-        tiled = {'grid4': ns['count_tiled'](image, target, 4)}
-        tiled['grid8'] = ns['count_tiled'](image, target, 8)
-        tiled['grid12'] = ns['count_tiled'](image, target, 12) if len(tiled['grid8']) >= 6 else []
+        with stage(profile, 'v75_grid4', gpu=True):
+            tiled = {'grid4': ns['count_tiled'](image, target, 4)}
+        with stage(profile, 'v75_grid8', gpu=True):
+            tiled['grid8'] = ns['count_tiled'](image, target, 8)
+        if len(tiled['grid8']) >= 6:
+            with stage(profile, 'v75_grid12', gpu=True):
+                tiled['grid12'] = ns['count_tiled'](image, target, 12)
+        else:
+            tiled['grid12'] = []
     ns.pop('countgd_namespace', None)
     atomic_json(out_dir / 'v75_tiles.json', tiled)
     return tiled, cost
@@ -237,14 +231,14 @@ def _gate_v75(ns, image_path, target, baseline, tiles, out_dir):
 
 def run_live(*, image_path: Path, query: str, query_id: str, source_repo: Path,
              official_config: Path, qwen_revision: str, out_dir: Path,
-             mode: str, b0_directory: Path | None = None) -> dict:
+             mode: str, b0_directory: Path | None = None,
+             session: ModelSession | None = None) -> dict:
     """Run actual V7+V7.5; writes GT-free stage artifacts or raises clearly.
 
     Modes: 'frozen-b0' reuses canonical baseline; 'full-live' runs baseline from pixels.
     The latter is not declared canonical until separate parity tests pass.
     """
-    from PIL import Image
-    from countlab.integrations.countgd_official import inspect_assets, validate_protocol
+    profile = RequestTimings()
     if mode not in {'frozen-b0', 'full-live'}:
         raise ValueError('mode must be frozen-b0 or full-live')
     image_path = Path(image_path).resolve()
@@ -255,25 +249,78 @@ def run_live(*, image_path: Path, query: str, query_id: str, source_repo: Path,
     if out_dir.exists():
         raise FileExistsError('Use a new output directory; never overwrite evidence')
     out_dir.mkdir(parents=True, exist_ok=False)
-    cfg = json.loads(Path(official_config).read_text(encoding='utf-8'))
-    if 'official_countgd' in cfg:
-        cfg = cfg['official_countgd']
-    no_gt(cfg)
-    validate_protocol(cfg)
-    report = inspect_assets(cfg)
-    atomic_json(out_dir / 'model_asset_gate.json', report)
-    if report['blockers']:
-        raise RuntimeError('Strict CountGD asset/runtime parity gate BLOCKED: ' + '; '.join(report['blockers']))
-    if not qwen_revision or len(qwen_revision) < 8 or qwen_revision in ('main','latest'):
-        raise ValueError('Pin an exact immutable Qwen revision, not main/latest')
+    owned = session is None
+    session = session or ModelSession('sequential')
+    status = 'FAILED'
+    try:
+        from countlab.integrations.countgd_official import inspect_assets, validate_protocol
+        with profile.stage('asset_validation'):
+            cfg = json.loads(Path(official_config).read_text(encoding='utf-8'))
+            if 'official_countgd' in cfg:
+                cfg = cfg['official_countgd']
+            no_gt(cfg)
+            validate_protocol(cfg)
+            report = inspect_assets(cfg)  # recheck hashes even on a model-cache hit
+            atomic_json(out_dir / 'model_asset_gate.json', report)
+            if report['blockers']:
+                raise RuntimeError('Strict CountGD asset/runtime parity gate BLOCKED: ' + '; '.join(report['blockers']))
+        import re
+        if not re.fullmatch(r'[0-9a-fA-F]{40}', qwen_revision or ''):
+            raise ValueError('Pin a full 40-hex immutable Qwen revision')
+        with session.request(cfg, qwen_revision, profile):
+            versions = {}
+            for package in ('torch', 'torchvision', 'transformers', 'timm', 'huggingface-hub'):
+                try:
+                    versions[package] = importlib.metadata.version(package)
+                except importlib.metadata.PackageNotFoundError:
+                    versions[package] = 'NOT_INSTALLED'
+            profile.metadata['runtime'] = {'python': sys.version, 'packages': versions,
+                'runtime_flags': cfg.get('protocol', {}).get('runtime_flags'),
+                'CUDA_VISIBLE_DEVICES': os.environ.get('CUDA_VISIBLE_DEVICES'),
+                'protocol_sha256': cfg.get('protocol_sha256')}
+            result = _run_stages(image_path=image_path, query=query, query_id=query_id,
+                source_repo=source_repo, out_dir=out_dir, mode=mode,
+                b0_directory=b0_directory, cfg=cfg, qwen_revision=qwen_revision,
+                session=session, profile=profile)
+        status = 'COMPLETED_LIVE_NOT_PARITY_CERTIFIED'
+        return result
+    except BaseException as error:
+        atomic_json(out_dir / 'FAILED.json', {'status': 'FAILED_REAL_INFERENCE',
+                    'error_type': type(error).__name__, 'error': str(error)})
+        raise
+    finally:
+        if owned:
+            session.close()
+        atomic_json(out_dir / 'timings.json', profile.report(status))
+
+
+def _unbind_qwen(namespace):
+    for name in ('qwen_processor', 'qwen_model', 'processor', 'model'):
+        namespace.pop(name, None)
+
+
+def _run_stages(*, image_path, query, query_id, source_repo, out_dir, mode,
+                b0_directory, cfg, qwen_revision, session, profile):
+    from PIL import Image
     # Load and verify original notebooks BEFORE initializing any live GPU model.
-    v7 = original_namespace(source_repo, 'v7')
-    v75 = original_namespace(source_repo, 'v75')
-    from countlab.integrations.qwen_unary import QwenRegionUnary
-    image_sha = sha256(image_path)
-    with Image.open(image_path) as img:
-        image = img.convert('RGB')
-    start = time.perf_counter()
+    with profile.stage('source_validation'):
+        v7 = original_namespace(source_repo, 'v7')
+        v75 = original_namespace(source_repo, 'v75')
+    with profile.stage('input_loading'):
+        image_sha = sha256(image_path)
+        with Image.open(image_path) as img:
+            image = img.convert('RGB')
+    def countgd_factory():
+        return _official(cfg)
+    def qwen_factory():
+        return _qwen({}, qwen_revision, device=session.qwen_device,
+                     cache_dir=session.cache_dir, offline=session.offline, profile=profile)
+    def bind_qwen(namespace, q):
+        namespace.update(qwen_processor=q.processor, qwen_model=q.model,
+                         processor=q.processor, model=q.model)
+    # Admission/model-load failures can fall back BEFORE any detector/Qwen call.
+    # Inference failures propagate; there is no hidden retry or replay substitution.
+    session.prepare_resident(countgd_factory, qwen_factory)
     audit = {'method': 'C2_LOC_V7_PLUS_V75', 'execution': 'REAL_MODEL_INFERENCE',
              'model_parity': 'NOT_VERIFIED', 'canonical_b0_parity': 'UNVERIFIED',
              'mode': mode, 'query_id': query_id, 'query': query,
@@ -282,47 +329,48 @@ def run_live(*, image_path: Path, query: str, query_id: str, source_repo: Path,
              'source_sha256': {'v7_notebook': V7_SHA,
                                'v75_notebook': V75_SHA}}
     atomic_json(out_dir/'request.json', audit)
-    provider = None
     if mode == 'frozen-b0':
         if b0_directory is None:
             raise ValueError('frozen-b0 mode requires --b0-directory')
-        baseline = load_frozen_b0(b0_directory, query_id, image_path, query)
+        with profile.stage('b0_two_pass'):
+            baseline = load_frozen_b0(b0_directory, query_id, image_path, query)
+        profile.metadata['baseline_execution'] = 'FROZEN_B0_LOOKUP_NOT_DETECTOR_INFERENCE'
         audit['canonical_b0_parity'] = 'FROZEN_B0_REUSED_EXACT_SHA'
     else:
-        provider = _official(cfg)
-        baseline = provider.infer(image_path, query, role='baseline', image_id=image_path.name)
-        audit['baseline_detector_runs'] = list(provider.runs)
-        del provider
-        _cleanup()
+        with session.use('countgd', countgd_factory) as provider:
+            _verify_runtime_flags(cfg)
+            with profile.stage('b0_two_pass', gpu=True):
+                baseline = provider.infer(image_path, query, role='baseline', image_id=image_path.name)
+            audit['baseline_detector_runs'] = list(provider.runs)
+        profile.metadata['baseline_execution'] = 'LIVE_TWO_PASS'
     validate_instances(baseline, image.size)
     atomic_json(out_dir/'stage1_baseline.json', {'count': len(baseline), 'candidates': baseline})
-    q = _qwen(v7, qwen_revision)
-    try:
-        evidence = _verify_v7(v7, image, query, baseline)
-        atomic_json(out_dir/'stage2_v7_qwen.json', evidence)
-    finally:
-        _release_qwen(q, v7)
-    # Set up actual detector only for needed feedback/tiles. Sequential loading prevents
-    # GPU OOM when CountGD++ + Qwen3-VL cannot coexist on one Tesla T4.
+    with session.use('qwen', qwen_factory) as q:
+        bind_qwen(v7, q)
+        try:
+            evidence = _verify_v7(v7, image, query, baseline, profile=profile)
+            atomic_json(out_dir/'stage2_v7_qwen.json', evidence)
+        finally:
+            _unbind_qwen(v7)
     need_feedback = evidence['decision'] == 'USE'
     need_tiles = len(baseline) <= 3
     if need_feedback or need_tiles:
-        provider = _official(cfg)
-        try:
-            if need_feedback:
-                _feedback(v7, evidence, image_path, query, provider)
-            else:
-                evidence.update(neg_text_count=len(baseline),
-                                neg_text_exemplar_count=len(baseline),
-                                feedback={}, extra_detector_forward_calls=0)
-            route, v7_count, reason = v7['route_v7'](evidence)
-            tiles = _tile(v75, image_path, query, provider, image_path.name, out_dir) if need_tiles else None
-            audit['detector_runs_post_qwen'] = list(provider.runs)
-        finally:
-            # V7 notebook globals hold native model refs; release before Qwen V7.5.
-            v7.pop('ns', None)
-            del provider
-            _cleanup()
+        with session.use('countgd', countgd_factory) as provider:
+            _verify_runtime_flags(cfg)
+            try:
+                if need_feedback:
+                    with profile.stage('negative_feedback', gpu=True):
+                        _feedback(v7, evidence, image_path, query, provider)
+                else:
+                    evidence.update(neg_text_count=len(baseline),
+                                    neg_text_exemplar_count=len(baseline),
+                                    feedback={}, extra_detector_forward_calls=0)
+                route, v7_count, reason = v7['route_v7'](evidence)
+                tiles = _tile(v75, image_path, query, provider, image_path.name, out_dir,
+                              profile=profile) if need_tiles else None
+                audit['detector_runs_post_qwen'] = list(provider.runs)
+            finally:
+                v7.pop('ns', None)
     else:
         evidence.update(neg_text_count=len(baseline), neg_text_exemplar_count=len(baseline),
                         feedback={}, extra_detector_forward_calls=0)
@@ -333,11 +381,17 @@ def run_live(*, image_path: Path, query: str, query_id: str, source_repo: Path,
     atomic_json(out_dir/'stage3_v7_feedback_and_route.json', v7_result)
     if tiles is not None:
         tiled, cost = tiles
-        q = _qwen(v75, qwen_revision) if len(tiled['grid8']) >= 6 and len(tiled['grid12']) >= 6 else None
-        try:
-            gate = _gate_v75(v75, image_path, query, len(baseline), tiled, out_dir)
-        finally:
-            _release_qwen(q, v75)
+        if len(tiled['grid8']) >= 6 and len(tiled['grid12']) >= 6:
+            with session.use('qwen', qwen_factory) as q:
+                bind_qwen(v75, q)
+                try:
+                    with profile.stage('qwen_v75_gate', gpu=True):
+                        gate = _gate_v75(v75, image_path, query, len(baseline), tiled, out_dir)
+                finally:
+                    _unbind_qwen(v75)
+        else:
+            with profile.stage('qwen_v75_gate', gpu=True):
+                gate = _gate_v75(v75, image_path, query, len(baseline), tiled, out_dir)
         audit['v75_detector_cost'] = cost
     else:
         gate = v75_gate(len(baseline), 0, 0, 'NOT_TRIGGERED', {}, checked=False)
@@ -356,7 +410,9 @@ def run_live(*, image_path: Path, query: str, query_id: str, source_repo: Path,
               'qwen_calls': evidence['qwen_calls'] + gate['qwen_calls'],
               'feedback_detector_forwards': evidence['extra_detector_forward_calls'],
               'tile_detector_forwards': audit.get('v75_detector_cost', {}).get('detector_forwards', 0),
-              'token_generated': None, 'elapsed_seconds': time.perf_counter()-start}
-    atomic_json(out_dir/'prediction.json', result)
-    atomic_json(out_dir/'run_provenance.json', audit)
+              'token_generated': None, 'elapsed_seconds': profile.clock()-profile.started,
+              'v75_execution_status': 'FULL_ORIGINAL_GATE' if need_tiles else 'NOT_TRIGGERED_BY_GATE'}
+    with profile.stage('output_serialization'):
+        atomic_json(out_dir/'prediction.json', result)
+        atomic_json(out_dir/'run_provenance.json', audit)
     return result

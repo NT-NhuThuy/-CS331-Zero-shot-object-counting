@@ -11,6 +11,7 @@ import uuid
 from pathlib import Path
 from PIL import Image, ImageDraw
 from .contracts import sha256
+from .model_session import ModelSession, POLICIES
 
 
 def _annotate(image_path: str | Path, candidates: list):
@@ -50,22 +51,31 @@ def _replay(image_path: str, query_id: str, query: str, replay_file: str, b0_dir
 
 def _real(image_path: str, query_id: str, query: str, mode: str, config: dict):
     from .live import run_live
+    if '_model_session' not in config:
+        config['_model_session'] = ModelSession(config.get('model_policy', 'sequential'),
+            cache_dir=config.get('hf_cache_dir'), offline=config.get('offline', False))
     run_dir = Path(config['runs_root']) / uuid.uuid4().hex
     result = run_live(image_path=Path(image_path), query=query, query_id=query_id,
                       source_repo=Path(config['repo']), official_config=Path(config['official_config']),
                       qwen_revision=config['qwen_revision'], out_dir=run_dir,
                       mode='frozen-b0' if mode == 'Canonical B0 + live C2' else 'full-live',
-                      b0_directory=Path(config['b0_directory']) if config['b0_directory'] else None)
+                      b0_directory=Path(config['b0_directory']) if config['b0_directory'] else None,
+                      session=config['_model_session'])
     baseline = json.loads((run_dir/'stage1_baseline.json').read_text(encoding='utf-8'))
     return (_annotate(image_path, baseline['candidates']), result,
             '**REAL MODEL EXECUTION.** The boxes are B0 candidates, not verified final instances. '
             '**Canonical parity remains unverified**, even when frozen B0 is reused. '
-            'See JSON evidence and model_asset_gate for validation.',
+            f"V7.5 status: **{result['v75_execution_status']}**. "
+            'See JSON evidence, timings.json and model_asset_gate for validation.',
             str(run_dir/'prediction.json'))
 
 
 def build_app(config: dict):
     import gradio as gr
+    config = dict(config)
+    # One session for the whole app, not a new model manager per click.
+    config['_model_session'] = ModelSession(config.get('model_policy', 'sequential'),
+        cache_dir=config.get('hf_cache_dir'), offline=config.get('offline', False))
     replay = Path(config['replay_file']) if config.get('replay_file') else None
     options = sorted(json.loads(replay.read_text(encoding='utf-8'))) if replay and replay.is_file() else []
     with gr.Blocks(title='CS331 — C2 Lộc V7 + V7.5') as demo:
@@ -115,10 +125,14 @@ def main():
     p.add_argument('--qwen-revision', default=os.environ.get('C2_QWEN_REVISION', ''))
     p.add_argument('--runs-root', default=os.environ.get('C2_RUNS_ROOT', './outputs/c2_demo_runs'))
     p.add_argument('--port', default=int(os.environ.get('PORT', '7860')), type=int)
+    p.add_argument('--model-policy', choices=POLICIES, default='sequential')
+    p.add_argument('--hf-cache-dir', default=None)
+    p.add_argument('--offline', action='store_true')
     a = p.parse_args()
     cfg = dict(repo=a.repo, replay_file=a.replay_file, b0_directory=a.b0_directory,
                official_config=a.official_config, qwen_revision=a.qwen_revision,
-               runs_root=a.runs_root)
+               runs_root=a.runs_root, model_policy=a.model_policy,
+               hf_cache_dir=a.hf_cache_dir, offline=a.offline)
     Path(a.runs_root).mkdir(parents=True, exist_ok=True)
     app = build_app(cfg)
     app.queue(default_concurrency_limit=1).launch(server_name='0.0.0.0', server_port=a.port)

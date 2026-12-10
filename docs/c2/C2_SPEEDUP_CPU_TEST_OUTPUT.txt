@@ -1,0 +1,14 @@
+2026-12-10 (Asia/Bangkok), Python 3.12.14, CUDA_VISIBLE_DEVICES empty
+python -m compileall -q c2_demo
+exit 0
+
+PYTHONPATH=src:. python -m pytest -q -p no:cacheprovider --basetemp=.venv/c2_speedup_20261210/pytest4 tests/test_c2_demo.py tests/test_c2_speedup.py --tb=short
+......................................                                   [100%]
+38 passed in 0.67s
+exit 0
+
+git diff --check
+exit 0
+
+Benchmark plan-only: PLAN_ONLY_GPU_NOT_RUN; 4 requests/arm; speedup NOT_MEASURED.
+No GPU inference or model download performed. Synthetic tests are CPU contracts.
