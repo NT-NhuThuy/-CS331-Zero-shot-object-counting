@@ -1,0 +1,7 @@
+# Optional HTTP transport only. Tested in an isolated CPU dependency directory.
+# Do not upgrade an existing CountGD/Qwen environment implicitly to install these.
+# Python lifecycle API does not require these packages.
+fastapi==0.167.0
+uvicorn==0.56.0
+# HTTP test client only (one known Starlette deprecation warning; tests pass).
+httpx==0.29.0

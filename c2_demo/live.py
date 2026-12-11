@@ -232,13 +232,13 @@ def _gate_v75(ns, image_path, target, baseline, tiles, out_dir):
 def run_live(*, image_path: Path, query: str, query_id: str, source_repo: Path,
              official_config: Path, qwen_revision: str, out_dir: Path,
              mode: str, b0_directory: Path | None = None,
-             session: ModelSession | None = None) -> dict:
+             session: ModelSession | None = None, evidence_owner: str | None = None) -> dict:
     """Run actual V7+V7.5; writes GT-free stage artifacts or raises clearly.
 
     Modes: 'frozen-b0' reuses canonical baseline; 'full-live' runs baseline from pixels.
     The latter is not declared canonical until separate parity tests pass.
     """
-    profile = RequestTimings()
+    profile = RequestTimings(mode=session.profiling_mode if session else 'full')
     if mode not in {'frozen-b0', 'full-live'}:
         raise ValueError('mode must be frozen-b0 or full-live')
     image_path = Path(image_path).resolve()
@@ -249,6 +249,8 @@ def run_live(*, image_path: Path, query: str, query_id: str, source_repo: Path,
     if out_dir.exists():
         raise FileExistsError('Use a new output directory; never overwrite evidence')
     out_dir.mkdir(parents=True, exist_ok=False)
+    if evidence_owner is not None:
+        atomic_json(out_dir/'output_owner.json', {'owner': evidence_owner})
     owned = session is None
     session = session or ModelSession('sequential')
     status = 'FAILED'
@@ -285,12 +287,27 @@ def run_live(*, image_path: Path, query: str, query_id: str, source_repo: Path,
         status = 'COMPLETED_LIVE_NOT_PARITY_CERTIFIED'
         return result
     except BaseException as error:
-        atomic_json(out_dir / 'FAILED.json', {'status': 'FAILED_REAL_INFERENCE',
-                    'error_type': type(error).__name__, 'error': str(error)})
+        status = getattr(error, 'status', 'FAILED')
+        atomic_json(out_dir / 'FAILED.json', {'status': status,
+                    'error_type': type(error).__name__, 'error': str(error),
+                    'resource_evidence': getattr(error, 'evidence', None)})
         raise
     finally:
         if owned:
             session.close()
+        atomic_json(out_dir / 'gpu_preflight.json', profile.metadata.get('gpu_preflight',
+                    {'status': 'NOT_MEASURED', 'reason': 'Failure before GPU preflight'}))
+        atomic_json(out_dir / 'placement_trace.json', {'schema': 'C2_PLACEMENT_TRACE_V1',
+            'strict_gpu_only': session.strict_gpu_only,
+            'gpu_only_verified': profile.metadata.get('gpu_only_verified', False),
+            'io_models_observed': profile.metadata.get('io_models_observed', []),
+            'io_verification': profile.metadata.get('io_verification', {}),
+            'model_gpu_only_verified': profile.metadata.get('model_gpu_only_verified', False),
+            'requested_policy': session.policy,
+            'effective_policy': profile.metadata.get('effective_policy'),
+            'model_loads': profile.metadata.get('model_loads', {}),
+            'model_cache_hits': profile.metadata.get('model_cache_hits', {}),
+            'events': profile.metadata.get('placement_trace', [])})
         atomic_json(out_dir / 'timings.json', profile.report(status))
 
 
@@ -397,6 +414,11 @@ def _run_stages(*, image_path, query, query_id, source_repo, out_dir, mode,
         gate = v75_gate(len(baseline), 0, 0, 'NOT_TRIGGERED', {}, checked=False)
         gate.update(eligible=False, qwen_calls=0, grid4=0, gt_used=False)
     atomic_json(out_dir/'stage4_v75_gate.json', gate)
+    expected_io = set()
+    if mode == 'full-live' or need_feedback or need_tiles: expected_io.add('countgd')
+    if evidence['qwen_calls'] + gate['qwen_calls']: expected_io.add('qwen')
+    profile.metadata['expected_io_models'] = sorted(expected_io)
+    session.verify_io(expected_io)
     result = {'schema': 'C2_LOC_V7_PLUS_V75_SINGLE_QUERY_V1',
               'mode': mode, 'count': compose(len(baseline), int(v7_count), gate),
               'baseline_count': len(baseline), 'v7_count': int(v7_count),

@@ -128,6 +128,15 @@ Select **Canonical B0 + live C2** for a known public cohort, or **Full live E2E*
 
 ## GitHub handoff
 
+WS165 P0 adds opt-in `--strict-gpu-only`, full parameter/buffer/offload and actual
+input/output auditing, plus a persistent UNICOUNT V2.2 lifecycle service. See
+[`C2_GPU_PLACEMENT_WS165.md`](docs/c2/C2_GPU_PLACEMENT_WS165.md) and
+[`C2_UNICOUNT_V22_API.md`](docs/c2/C2_UNICOUNT_V22_API.md).
+Strict mode returns `BLOCKED_RESOURCE` for resource/placement failures and never
+downgrades to CPU/replay. Legacy sequential mode remains available with strict
+OFF. WS165 GPU acceptance and speedup remain **NOT_TESTED / NOT_MEASURED**; P1
+in-memory tiling and P2 evidence sharing are not enabled.
+
 C2 latency profiling and opt-in persistent model sessions are documented in
 [`C2_LATENCY_OPTIMIZATION.md`](docs/c2/C2_LATENCY_OPTIMIZATION.md).
 App/CLI default to the original sequential lifecycle; enable `--model-policy

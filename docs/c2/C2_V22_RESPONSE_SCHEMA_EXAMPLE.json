@@ -1,0 +1,22 @@
+{
+  "example_only": true,
+  "evidence_origin": "SCHEMA_EXAMPLE_NOT_A_GPU_RESULT",
+  "run_id": "example_resource_block",
+  "status": "BLOCKED_RESOURCE",
+  "count": null,
+  "baseline_count": null,
+  "v7_count": null,
+  "v75_count": null,
+  "recovery_accepted": null,
+  "detector_forwards": null,
+  "qwen_calls": null,
+  "elapsed_seconds": null,
+  "effective_policy": "resident",
+  "strict_gpu_only": true,
+  "gpu_only_verified": false,
+  "model_loads": null,
+  "model_cache_hits": null,
+  "evidence_dir": null,
+  "canonical_parity": "NOT_CANONICAL_B0_PARITY_CERTIFIED",
+  "error": "Example only: actual admission/offload/OOM evidence is required for a measured resource block"
+}

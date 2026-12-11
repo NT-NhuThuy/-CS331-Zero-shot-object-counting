@@ -14,8 +14,8 @@ import sys
 import time
 
 from .contracts import atomic_json, no_gt, sha256
-from .model_session import ModelSession, POLICIES, gpu_inventory
-from .live import run_live
+from .model_session import POLICIES, gpu_inventory
+from .service import C2InferenceService, ServiceConfig
 
 
 def summarize(values):
@@ -70,19 +70,31 @@ def arm(args, out):
     if not gpu_inventory():
         raise RuntimeError('CUDA GPU unavailable; no CPU inference substitution')
     out.mkdir(parents=True, exist_ok=False)
-    session = ModelSession(args.policy, cache_dir=args.hf_cache_dir, offline=not args.allow_download)
+    service = C2InferenceService(ServiceConfig(source_repo=args.repo,
+        official_config=args.official_config, qwen_revision=args.qwen_revision,
+        runs_root=out, input_root=args.image.resolve().parent, policy=args.policy,
+        strict_gpu_only=args.strict_gpu_only, profiling_mode=args.profiling_mode,
+        cache_dir=args.hf_cache_dir, offline=not args.allow_download,
+        b0_directory=args.b0_directory, request_timeout=args.timeout_seconds))
     rows = []
     locked = input_identity(args)
     try:
+        start = time.perf_counter()
+        startup = service.start()
+        startup_seconds = time.perf_counter()-start
+        atomic_json(out/'service_start.json', startup)
+        if startup['status'] != 'READY':
+            raise RuntimeError(f"{startup['status']}: service startup blocked; see service_start.json")
         for i in range(args.warm_runs + 1):
             if input_identity(args) != locked:
                 raise ValueError('Benchmark inputs/source changed during execution')
             directory = out / f'request_{i:02d}'
             start = time.perf_counter()
-            run_live(image_path=args.image, query=args.query, query_id=args.query_id,
-                     source_repo=args.repo, official_config=args.official_config,
-                     qwen_revision=args.qwen_revision, out_dir=directory,
-                     mode=args.mode, b0_directory=args.b0_directory, session=session)
+            response = service.predict({'image_path': str(args.image.resolve()), 'query': args.query,
+                'query_id': args.query_id, 'mode': args.mode, 'run_id': directory.name})
+            if response['status'] != 'COMPLETED_LIVE':
+                atomic_json(out/'service_failure.json', response)
+                raise RuntimeError(f"{response['status']}: live request rejected; see service_failure.json")
             wall = time.perf_counter() - start
             if input_identity(args) != locked:
                 raise ValueError('Benchmark inputs/source changed during inference')
@@ -91,30 +103,51 @@ def arm(args, out):
             digest = hashlib.sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False,
                                                 allow_nan=False).encode()).hexdigest()
             rows.append({'request_index': i, 'kind': 'cold_start' if i == 0 else 'warm_request',
-                         'wall_seconds': wall, 'scientific_sha256': digest, 'timings': timing})
+                         'wall_seconds': wall, 'scientific_sha256': digest, 'timings': timing,
+                         'api_response': response})
         atomic_json(out / 'arm_result.json', {'policy': args.policy, 'runs': rows,
+            'strict_gpu_only': args.strict_gpu_only, 'profiling_mode': args.profiling_mode,
+            'service_startup_seconds': startup_seconds, 'service_startup': startup,
+            'cold_including_startup_seconds': startup_seconds + rows[0]['wall_seconds'],
             'warm': summarize([r['wall_seconds'] for r in rows[1:]]),
             'same_output_all_requests': len({r['scientific_sha256'] for r in rows}) == 1})
     finally:
-        session.close()
+        service.close()
+
+
+def resource_comparability(before, after):
+    observations = [r['timings']['metadata'].get(k, {}) for arm in (before, after)
+                    for r in arm['runs'] for k in ('gpu_preflight', 'gpu_final')
+                    if 'metadata' in r['timings']]
+    if len(observations) != 2*(len(before['runs'])+len(after['runs'])):
+        return 'NOT_MEASURED'
+    if any(r.get('sharing') != 'NO_COMPETING_COMPUTE_PROCESS_OBSERVED' for r in observations):
+        return 'NOT_COMPARABLE_SHARED_OR_UNKNOWN'
+    identities = {json.dumps([(d['device'], d['uuid'], d['name']) for d in r['devices']], sort_keys=True)
+                  for r in observations}
+    return 'NO_COMPETING_COMPUTE_OBSERVED_SAME_DEVICES' if len(identities) == 1 else 'NOT_COMPARABLE_DEVICE_CHANGE'
 
 
 def comparison(before, after):
     expected = before['runs'][0]['scientific_sha256']
     unchanged = all(r['scientific_sha256'] == expected for r in before['runs'] + after['runs'])
+    resources = resource_comparability(before, after)
+    comparable = resources == 'NO_COMPETING_COMPUTE_OBSERVED_SAME_DEVICES'
     stages = []
     for name in before['runs'][0]['timings']['stages']:
         b = [r['timings']['stages'][name]['seconds'] for r in before['runs'][1:]]
         a = [r['timings']['stages'][name]['seconds'] for r in after['runs'][1:]]
         bm, am = summarize(b)['median_seconds'], summarize(a)['median_seconds']
         stages.append({'stage': name, 'before_median_seconds': bm, 'after_median_seconds': am,
-                       'speedup': bm / am if unchanged and am and bm is not None else None,
+                       'speedup': bm / am if comparable and unchanged and am and bm is not None else None,
                        'changed_output': not unchanged})
     b, a = before['warm']['median_seconds'], after['warm']['median_seconds']
     return {'status': 'PASS_SAME_SCIENTIFIC_OUTPUTS' if unchanged else 'FAIL_CHANGED_OUTPUTS',
             'comparison': 'Exact scientific JSON equality; no tolerance relaxation',
             'before': before['warm'], 'after': after['warm'], 'stages': stages,
-            'warm_speedup': b / a if unchanged and a and b is not None else None,
+            'warm_speedup': b / a if comparable and unchanged and a and b is not None else None,
+            'resource_comparability': resources,
+            'speedup_caveat': 'Process snapshots are not proof of exclusive access or identical GPU clocks/utilization',
             'original_253_seconds_speedup': 'NOT_MEASURED_UNKNOWN_ENVIRONMENT',
             'canonical_B0_parity': 'NOT_CERTIFIED', 'V5_179': 'DIAGNOSTIC_ONLY'}
 
@@ -138,6 +171,11 @@ def main(argv=None):
     p.add_argument('--mode', choices=('full-live', 'frozen-b0'), default='full-live')
     p.add_argument('--b0-directory', type=Path)
     p.add_argument('--policy', choices=POLICIES, default='auto')
+    p.add_argument('--before-policy', choices=POLICIES, default='sequential')
+    p.add_argument('--strict-gpu-only', action='store_true')
+    p.add_argument('--profiling-mode', choices=('full', 'low-overhead'), default='full')
+    p.add_argument('--before-profiling-mode', choices=('full', 'low-overhead'), default='full')
+    p.add_argument('--gpu-slot-confirmed', action='store_true', help='Team has approved this WS165 GPU slot')
     p.add_argument('--hf-cache-dir', type=Path)
     p.add_argument('--warm-runs', type=int, default=3)
     p.add_argument('--timeout-seconds', type=int, default=3600)
@@ -148,10 +186,15 @@ def main(argv=None):
     if args.warm_runs < 3 or args.timeout_seconds <= 0:
         p.error('At least 3 warm requests and a positive timeout are required')
     if not args.execute_gpu:
-        print(json.dumps({'status': 'PLAN_ONLY_GPU_NOT_RUN', 'before_policy': 'sequential',
+        print(json.dumps({'status': 'PLAN_ONLY_GPU_NOT_RUN', 'before_policy': args.before_policy,
             'after_policy': args.policy, 'requests_per_arm': 1 + args.warm_runs,
-            'mode': args.mode, 'prediction_cache': False, 'speedup': 'NOT_MEASURED'}, indent=2))
+            'mode': args.mode, 'strict_gpu_only': args.strict_gpu_only,
+            'before_profiling_mode': args.before_profiling_mode, 'after_profiling_mode': args.profiling_mode,
+            'prediction_cache': False, 'speedup': 'NOT_MEASURED'}, indent=2))
         return 0
+    if args.out_dir.exists(): raise FileExistsError('Create-only benchmark output directory')
+    if not args.gpu_slot_confirmed:
+        p.error('GPU_NOT_TESTED: a team-confirmed GPU slot (--gpu-slot-confirmed) is required')
     created = False
     try:
         if args._arm:
@@ -163,19 +206,23 @@ def main(argv=None):
         created = True
         locked = input_identity(args)
         atomic_json(args.out_dir / 'input_lock.json', locked)
-        for name, policy in [('before', 'sequential'), ('after', args.policy)]:
+        for name, policy, profiling in [('before', args.before_policy, args.before_profiling_mode),
+                                         ('after', args.policy, args.profiling_mode)]:
             if input_identity(args) != locked:
                 raise ValueError('Benchmark inputs/source changed between arms')
             command = [sys.executable, '-m', 'c2_demo.benchmark', '--_arm', '--execute-gpu',
                 '--image', str(args.image.resolve()), '--query', args.query, '--query-id', args.query_id,
                 '--repo', str(args.repo.resolve()), '--official-config', str(args.official_config.resolve()),
                 '--qwen-revision', args.qwen_revision, '--mode', args.mode, '--policy', policy,
+                '--profiling-mode', profiling, '--gpu-slot-confirmed',
+                '--timeout-seconds', str(args.timeout_seconds),
                 '--out-dir', str((args.out_dir / name).resolve()), '--warm-runs', str(args.warm_runs)]
             for flag, value in [('--hf-cache-dir', args.hf_cache_dir), ('--b0-directory', args.b0_directory)]:
                 if value is not None:
                     command.extend([flag, str(value.resolve())])
             if args.allow_download:
                 command.append('--allow-download')
+            if args.strict_gpu_only: command.append('--strict-gpu-only')
             with (args.out_dir / f'{name}.log').open('x', encoding='utf-8') as log:
                 subprocess.run(command, stdout=log, stderr=subprocess.STDOUT,
                                timeout=args.timeout_seconds, check=True)

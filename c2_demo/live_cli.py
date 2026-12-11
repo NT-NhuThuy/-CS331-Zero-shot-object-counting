@@ -21,8 +21,11 @@ def main(argv=None):
     p.add_argument('--model-policy', choices=POLICIES, default='sequential')
     p.add_argument('--hf-cache-dir', type=Path)
     p.add_argument('--offline', action='store_true')
+    p.add_argument('--strict-gpu-only', action='store_true')
+    p.add_argument('--profiling-mode', choices=('full', 'low-overhead'), default='full')
     a = p.parse_args(argv)
-    session = ModelSession(a.model_policy, cache_dir=a.hf_cache_dir, offline=a.offline)
+    session = ModelSession(a.model_policy, cache_dir=a.hf_cache_dir, offline=a.offline,
+                          strict_gpu_only=a.strict_gpu_only, profiling_mode=a.profiling_mode)
     try:
         result = run_live(image_path=a.image, query=a.query, query_id=a.query_id,
                           source_repo=a.repo, official_config=a.official_config,
