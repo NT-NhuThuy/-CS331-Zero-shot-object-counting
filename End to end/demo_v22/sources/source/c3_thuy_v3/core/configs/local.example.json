@@ -1,0 +1,10 @@
+{
+  "bert_dir": "/path/to/bert-base-uncased",
+  "countgd_checkpoint": "/path/to/countgd_plusplus.pth",
+  "countgd_repo": "/path/to/CountGDPlusPlus_restored",
+  "cycle_model": "/path/to/CycleGRPO-4B",
+  "cycle_source": "/path/to/CycleGRPO_runtime_snapshot",
+  "detector_python": "/path/to/detector_env/bin/python",
+  "samtok_aux": "/path/to/SAMTok_aux",
+  "verifier_python": "/path/to/verifier_env/bin/python"
+}

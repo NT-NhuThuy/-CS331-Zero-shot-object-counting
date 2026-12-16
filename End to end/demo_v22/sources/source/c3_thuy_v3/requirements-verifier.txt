@@ -1,0 +1,13 @@
+# Original reported runtime: Python 3.12, torch 2.11.0+cu128, torchvision 0.26.0+cu128.
+# Version hints from prior execution records, not a tested complete pip lock.
+torch==2.11.0
+torchvision==0.26.0
+transformers==5.16.1
+accelerate==1.14.0
+Pillow==12.3.0
+numpy==2.5.2
+safetensors==0.8.0
+hydra-core
+iopath
+portalocker
+# Install additional requirements of the exact CycleGRPO/SAMTok source snapshot.
