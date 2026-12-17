@@ -12,3 +12,6 @@ jobs:
       - run: python -m pytest -q tests/
       - run: python -m pytest -q legacy/thuy/branch
       - run: python -m pytest -q legacy/loc/tools/praco_test1/test_verify_praco_artifacts.py
+      - name: Test paired demo routing on CPU
+        working-directory: End to end/demo_v22
+        run: python -B -m unittest discover -s tests -v
