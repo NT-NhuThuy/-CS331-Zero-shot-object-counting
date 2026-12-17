@@ -1,0 +1,70 @@
+{
+  "project": "CS331 C2 V7/V7.5",
+  "date": "2026-12-09",
+  "files": {
+    "C2_ONE_RUN_V4_OUTPUT_20261209.zip": {
+      "sha256": "aed0bc7f97ee285579ea655551acf4915d3643468706cf01329862dbfd93574f",
+      "bytes": 98650
+    },
+    "C2_V5_QWEN_ONLY_RECOVERY_DIAGNOSTIC_20261209.zip": {
+      "sha256": "92e6b1a90d85d170635ebce0698470b6f679301d223b0127922d0f5e0487a30e",
+      "bytes": 150720
+    },
+    "C2_GRADIO_E2E_HANDOFF_20261209.zip": {
+      "sha256": "82d867dd9b6dd931a53604d370e8a385f43052d452eb9f7213f16457a126fe34",
+      "bytes": 130837
+    }
+  },
+  "runtime": {
+    "gpu": "Tesla T4 x2",
+    "python": "3.13.16",
+    "torch": "2.11.0+cu130",
+    "transformers": "4.57.6",
+    "compatibility_only": true
+  },
+  "v4": {
+    "status": "COMPLETED_ALL_SELECTED_CASES",
+    "case_1458": {
+      "mode": "full-live",
+      "count": 13,
+      "canonical_b0": 12,
+      "qwen_calls": 4,
+      "parity": "NOT_CERTIFIED"
+    },
+    "case_1456": {
+      "mode": "frozen-b0",
+      "b0": 3,
+      "v7_count": 1,
+      "final_count": 1,
+      "tile_forwards": 448,
+      "grid4": 158,
+      "grid8": 183,
+      "grid12": 175,
+      "original_panel_raw": "0\n0\n0\n0\n0\n0",
+      "original_recovery_accepted": false
+    }
+  },
+  "v5": {
+    "status": "PASS_DIAGNOSTIC_NOT_CANONICAL",
+    "qwen_calls": 2,
+    "detector_forwards": 0,
+    "panel_raw": "0|YES\n1|YES\n2|YES\n3|YES\n4|NO\n5|YES",
+    "local_yes": 5,
+    "diagnostic_recovery_accepted": true,
+    "diagnostic_count": 179,
+    "not_canonical": true
+  },
+  "scientific_status": {
+    "live_v7": "PASS_SINGLE_QUERY",
+    "original_v75_recovery": "NOT_ACCEPTED",
+    "v5_reprompt": "PASS_DIAGNOSTIC_ONLY",
+    "canonical_b0_parity": "NOT_CERTIFIED",
+    "fsc1301_final_mae": "NOT_ESTABLISHED",
+    "ground_truth_used_for_inference": false
+  },
+  "cpu_tests": {
+    "command": "PYTHONPATH=. python -m pytest -q tests/test_c2_demo.py",
+    "result": "5 passed in 0.07s",
+    "location": "local handoff code, not Kaggle"
+  }
+}

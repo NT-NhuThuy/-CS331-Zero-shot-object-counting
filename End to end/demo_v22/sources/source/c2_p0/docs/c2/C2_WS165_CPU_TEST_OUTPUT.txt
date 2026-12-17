@@ -1,0 +1,22 @@
+2026-12-11 Asia/Bangkok. Python 3.12.14. CUDA_VISIBLE_DEVICES empty.
+GPU inference: NOT_TESTED. Tests use synthetic CPU model fixtures.
+
+python -m compileall -q c2_demo
+exit 0
+
+PYTHONPATH=ISOLATED_HTTP_DEPS:src:. python -m pytest -q -p no:cacheprovider --basetemp=NEW_TEST_TEMP tests/test_c2_demo.py tests/test_c2_speedup.py tests/test_c2_ws165.py --tb=short
+........................................................................ [ 87%]
+..........                                                               [100%]
+82 passed, 1 warning in 1.84s
+exit 0
+
+Warning: StarletteDeprecationWarning: Using httpx with starlette.testclient is
+deprecated; install httpx2 instead. No automatic dependency swap was performed.
+
+Optional HTTP packages tested in ignored local directory only:
+fastapi 0.167.0, uvicorn 0.56.0, httpx 0.29.0, starlette 1.10.0, pydantic 2.14.4.
+Existing PrACo/Torch/Transformers/CUDA environment not modified.
+
+Benchmark plan-only: PLAN_ONLY_GPU_NOT_RUN, 4 requests/arm, strict_gpu_only true.
+CPU empty-stage microbenchmark: 10000 iterations, CPU_MICROBENCHMARK_ONLY.
+Actual GPU sync time and live warm speedup: NOT_MEASURED.
