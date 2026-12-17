@@ -1,0 +1,20 @@
+test_metrics (test_cohort.Tests.test_metrics) ... ok
+test_mock_end_to_end_resume_and_seal (test_cohort.Tests.test_mock_end_to_end_resume_and_seal) ... V3_COHORT_PREPARE lvis 2 planned_sequences 0 99a8166645d09ce0e2b5b9369b9f5a8b7a2d881d4d02b90ce55d6ec696e0e25f
+V3_COHORT_CASE a 1 2 PARITY True CALLS 0 0 WALL 0.003
+V3_COHORT_PROGRESS 1 2
+V3_COHORT_CASE b 2 2 PARITY True CALLS 0 0 WALL 0.003
+V3_COHORT_PROGRESS 2 2
+V3_COHORT_SEALED 56d9806db5dc07cfcdf4aaa98c4d5f424f4918c3059e88b09d471724925acb8a
+V3_COHORT_PROGRESS 2 2
+V3_COHORT_SEALED 56d9806db5dc07cfcdf4aaa98c4d5f424f4918c3059e88b09d471724925acb8a
+V3_COHORT_RESULT {"all_flags_equal":2,"cost":{"encode_verify_wall_seconds_including_startup":0.005790959000023577,"expected_lazy_calls":0,"fresh_calls":0,"generate_invocations":0,"historical_calls":0},"dataset":"lvis","gt_used_only_in_eval":true,"n":2,"nonparity_qids":[],"parity_counts":{"acquired_pair_equal":2,"acquired_unary_equal":2,"admission_equal":2,"count_equal":2,"groups_equal":2,"instances_equal":2,"tokens_equal":2},"plan_sha256":"99a8166645d09ce0e2b5b9369b9f5a8b7a2d881d4d02b90ce55d6ec696e0e25f","predictions_sha256":"56d9806db5dc07cfcdf4aaa98c4d5f424f4918c3059e88b09d471724925acb8a","scope":"EXPOSED_FIXED_DETECTOR_POOL_FRESH_SHARED_ENCODER_AND_VERIFIER_QUALITY_NOT_END_TO_END_LATENCY","scores":{"50":{"P3":{"absent_fpr":0.0,"absent_mae":0.0,"absent_n":2,"bias":0.0,"count":0,"exact":1.0,"f1":null,"fn":0,"fp":0,"gt_count":0,"ie":0,"mae":0.0,"n":2,"present_falsezero":null,"rmse":0.0,"tp":0},"V3":{"absent_fpr":0.0,"absent_mae":0.0,"absent_n":2,"bias":0.0,"count":0,"exact":1.0,"f1":null,"fn":0,"fp":0,"gt_count":0,"ie":0,"mae":0.0,"n":2,"present_falsezero":null,"rmse":0.0,"tp":0}},"75":{"P3":{"absent_fpr":0.0,"absent_mae":0.0,"absent_n":2,"bias":0.0,"count":0,"exact":1.0,"f1":null,"fn":0,"fp":0,"gt_count":0,"ie":0,"mae":0.0,"n":2,"present_falsezero":null,"rmse":0.0,"tp":0},"V3":{"absent_fpr":0.0,"absent_mae":0.0,"absent_n":2,"bias":0.0,"count":0,"exact":1.0,"f1":null,"fn":0,"fp":0,"gt_count":0,"ie":0,"mae":0.0,"n":2,"present_falsezero":null,"rmse":0.0,"tp":0}}}}
+V3_COHORT_COMPLETE e045eb12824d44f72202c944a2fbe89d42a7b39ab40151086c2c70f20fd15396
+ok
+test_no_absent (test_cohort.Tests.test_no_absent) ... ok
+test_no_overwrite (test_cohort.Tests.test_no_overwrite) ... ok
+test_sealed_receipt (test_cohort.Tests.test_sealed_receipt) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.040s
+
+OK

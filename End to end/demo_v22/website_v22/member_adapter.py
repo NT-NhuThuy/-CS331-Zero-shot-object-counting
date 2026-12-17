@@ -114,7 +114,7 @@ def run_c2(args, image, work):
     }
 
 
-def run_c3(args, image, work):
+def run_c3_v3(args, image, work):
 
     sys.path.insert(0, str(SRC))
 
@@ -162,6 +162,15 @@ def run_c3(args, image, work):
         "evidence": result["work_dir"]
     }
 
+
+def run_c3(args, image, work):
+    version = os.environ.get("THUY_METHOD_VERSION", "v3")
+    if version == "v3":
+        return dict(run_c3_v3(args, image, work), method_version="v3")
+    if version != "rc3":
+        raise ValueError("Unknown THUY_METHOD_VERSION: " + version)
+    from thuy_rc3_adapter import run_rc3
+    return run_rc3(args, image, work, NEW, SRC, save)
 
 def main():
 

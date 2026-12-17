@@ -1,0 +1,12 @@
+test_batch_size_invalid (test_session.IntegrationTests.test_batch_size_invalid) ... ok
+test_core_integrity (test_session.IntegrationTests.test_core_integrity) ... ok
+test_empty_request_after_warmup_valid (test_session.IntegrationTests.test_empty_request_after_warmup_valid) ... ok
+test_empty_warmup_fails_closed (test_session.IntegrationTests.test_empty_warmup_fails_closed) ... ok
+test_not_ready (test_session.IntegrationTests.test_not_ready) ... ok
+test_residency_and_distinct_requests (test_session.IntegrationTests.test_residency_and_distinct_requests) ... ok
+test_worker_failure_invalidates_session (test_session.IntegrationTests.test_worker_failure_invalidates_session) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.027s
+
+OK

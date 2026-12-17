@@ -1,0 +1,18 @@
+# Post-V3 evidence ledger (2026-12-13)
+
+Scope: historical/exposed results, transcribed from server logs and previous research records, not a fresh final-model benchmark. Custom point-in-box maximum matching for MUCCA/FSC; IoU50/75 one-to-one matching for LVIS. These are instance-error proxies, not independent physical identity annotation. Native pseudo3 operating point is not necessarily full official CountGD++ paper configuration.
+
+## Existing results
+
+- Historical F3 MUCCA510: MAE 8.517647, RMSE 25.611425, IE 6340, TP 9381, FP 3456, FN 2884. F1: IE 6186. F3 vs F2: 402 fewer predictions, 388 fewer FP, 14 fewer TP, IE -374. Do not mislabel F3 as an independent full fresh V3 benchmark.
+- V4 SAFE fixed-pool reported 510/510 parity, 48275 historical -> 34591 verifier sequences (-28.35%). Small warm benchmark V3 median 14.46s, V4 20.24s. No wall-time improvement demonstrated over V3.
+- WCIR expanded mask replay, 382 masks / 16 exposed intervention queries in MUCCA510: P3 mask-direct IE 5953; mask-budget matched confidence IE 5939, MAE 7.727451, RMSE 22.184476, TP 9378, FP 3052 (404 fewer FP, 3 fewer TP vs F3). This is not a full fresh V5 result. Geometry-budget matched confidence control reported IE 6144, MAE 8.156863, 260 deletions on the earlier action scope; geometry-direct IE 6166. The current all-query geometry policy can differ substantially, and must be evaluated independently. Geometry is not identity truth. RC1/RC2 four-model integration failed resource constraints; no established latency win.
+- Global exact reconciliation on complete frozen Q1 graphs: MUCCA F3 IE 6340 -> 6338, 2 changed queries, 2 fewer FP, same TP; CI95 [-0.01004016, 0]. LVIS unchanged IE50 117 / IE75 153. No statistically established quality gain. Live graph is lazy, and may differ. Historical CPU p95 0.742 ms (MUCCA), not E2E latency.
+- Cross-dataset native pseudo-exemplar feedback: 1939 historical queries; MUCCA IE 9850 -> 13820; LVIS IE50 114 -> 141, IE75 134 -> 175; FSC present 24653 -> 22068, absent 6939 -> 7292, all 31592 -> 29360. MUCCA remaining image-disjoint from 16-query pilot 463 queries, ΔIE 2655, cluster CI positive. FSC/LVIS absent differ. No universal routing rule established. Selected q00022 count 3 text-only, 16/28/13 singletons, 445 combined. All 1831 pass2 native candidates of pilot have argmax in text content; token-origin correction no effect. Consistent recovery IE 416 vs text-only 340, matched confidence 424. No deployment change.
+- Decoder sampling and last-layer attention interventions did not establish benefit over controls; keep them as findings only.
+
+## Final RC1 changes and test scope
+
+Original frozen V3 source manifest: 3891bf3a894fa598bce3ecd8814b505eb19ed4c5c4037372677d4d98cf2ecf12. Source from `FQIE_V3_GITHUB_HANDOFF.zip`; RC1 geometry and native whole acquisition from `FQIE_V5_RC1_SOURCE.zip`. Modified decision controller, batch scheduler, fast worker, host facade, new C3 policy, replay and benchmark. The source archive preserves parent manifest and old docs for audit. Actual local tests: 44 core tests (38 inherited + 6 new); 7 host mock/integrity tests; separate replay toy checked combined removes the expected editable. 400 randomized synthetic schedules matched eager WC and saved 346 logical physical-unary calls summed across fixtures (not a benchmark or speed claim). 180 synthetic small graphs checked against exhaustive partition enumeration. No fresh neural execution, no real full Q1 replay in packaging container. The server's exact Q1 plans and runtime are required.
+
+Do not claim SOTA, publication novelty, physical identity superiority, full-cohort live parity, improved accuracy or <=V3 latency for FINAL RC1 before verification. Existing V3 release stays intact.
