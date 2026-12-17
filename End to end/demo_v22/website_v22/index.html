@@ -20,8 +20,10 @@ border-radius:16px;padding:20px}
 minmax(180px,1fr));gap:14px}
 .preview{display:block;max-width:100%;max-height:340px;
 margin:16px auto;object-fit:contain;border-radius:10px}
-input,button{font:inherit;padding:12px;border-radius:9px}
+input,button,select{font:inherit;padding:12px;border-radius:9px}
 input{border:1px solid #cbd5e1;width:100%;margin:8px 0}
+select{border:1px solid #cbd5e1;width:100%;margin:8px 0;background:white;color:#172033}
+[hidden]{display:none!important}
 button{background:#4f46e5;color:white;border:0;
 font-weight:600;cursor:pointer}
 button:disabled{opacity:.5;cursor:wait}
@@ -50,7 +52,22 @@ canvas{max-width:100%;height:auto}
 <img id="preview" class="preview" hidden>
 <label>Object query</label>
 <input id="query" placeholder="e.g. apples, sheep, keyboard keys">
-<button id="run" class="run">Run all five methods</button>
+<label for="method">Compare CountGD++ with</label>
+<select id="method">
+ <option value="unicount_v2">UNICOUNT V2</option>
+ <option value="thu">THU — C1</option>
+ <option value="loc">LOC — C2 P0 Resident</option>
+ <option value="thuy">THUY — FQIE V3</option>
+ <option value="all">All methods (full benchmark)</option>
+</select>
+<div id="profileRow">
+ <label for="nativeProfile">UNICOUNT native execution</label>
+ <select id="nativeProfile">
+  <option value="stable">Stable V2.2</option>
+  <option value="p23">P23 resident (experimental)</option>
+ </select>
+</div>
+<button id="run" class="run">Run comparison</button>
 <progress id="upload" value="0" max="100"></progress>
 <p id="message">Ready for inference</p>
 <small id="trace"></small>
@@ -115,6 +132,31 @@ for (const [key,name] of Object.entries(names)) {
  cards[key] = card;
 }
 
+function showSelection(method) {
+ for (const key of Object.keys(names)) {
+  cards[key].hidden = method !== "all" && key !== "baseline" && key !== method;
+ }
+ el("profileRow").hidden = method !== "unicount_v2";
+ if (method !== "unicount_v2") el("nativeProfile").value = "stable";
+ el("run").textContent = method === "all" ? "Run all five methods" : "Run comparison";
+}
+
+function setBusy(busy) {
+ el("run").disabled = busy;
+ el("method").disabled = busy;
+ el("nativeProfile").disabled = busy;
+ el("file").disabled = busy;
+ el("query").disabled = busy;
+}
+
+el("method").onchange = () => {
+ // The result cards continue to display the last request until a new run begins.
+ el("profileRow").hidden = el("method").value !== "unicount_v2";
+ if (el("method").value !== "unicount_v2") el("nativeProfile").value = "stable";
+ el("run").textContent = el("method").value === "all" ? "Run all five methods" : "Run comparison";
+};
+showSelection(el("method").value);
+
 let rid = localStorage.getItem("unicount_v22_request_id");
 let selectedFile = null;
 let uploading = false;
@@ -153,6 +195,9 @@ function render(key,result) {
  lines[1].textContent =
    Number.isFinite(result.runtime_seconds)
    ? result.runtime_seconds.toFixed(2)+" seconds" : "";
+ if (result.native_profile_requested === "p23") {
+  lines[1].textContent += " | P23 experimental: " + (result.native_profile_effective || "not used");
+ }
 }
 
 el("file").onchange = () => {
@@ -165,6 +210,7 @@ el("file").onchange = () => {
 };
 
 document.addEventListener("paste", e => {
+ if (el("file").disabled) return;
  for (const item of e.clipboardData?.items || []) {
   if (item.type.startsWith("image/")) {
    selectedFile = item.getAsFile();
@@ -179,6 +225,8 @@ document.addEventListener("paste", e => {
 el("run").onclick = () => {
  const file = selectedFile;
  const query = el("query").value.trim();
+ const method = el("method").value;
+ const profile = method === "unicount_v2" ? el("nativeProfile").value : "stable";
 
  if (!file || !query) {
   el("message").textContent = "Choose an image and enter a query.";
@@ -190,7 +238,8 @@ el("run").onclick = () => {
  terminal = false;
  uploading = true;
 
- el("run").disabled = true;
+ setBusy(true);
+ showSelection(method);
  el("message").textContent = "Uploading...";
  el("upload").value = 0;
  el("boxes").hidden = true;
@@ -207,7 +256,9 @@ el("run").onclick = () => {
 
  xhr.open("POST","/jobs?"+new URLSearchParams({
     query:query,
-    request_id:rid
+    request_id:rid,
+    method:method,
+    native_profile:profile
   }).toString());
 
  xhr.upload.onprogress = e => {
@@ -226,7 +277,7 @@ el("run").onclick = () => {
   } else {
    el("message").textContent = "Upload response: "+xhr.responseText;
     terminal = true;
-   el("run").disabled = false;
+   setBusy(false);
   }
 
   poll();
@@ -293,7 +344,7 @@ async function poll() {
    if (!uploading) {
     el("message").textContent =
      "Request not registered. Retry using the same image and query.";
-    el("run").disabled = false;
+    setBusy(false);
    }
    return;
   }
@@ -304,6 +355,10 @@ async function poll() {
 
   if (current!==rid) return;
 
+  const method = data.selected_method || "all";
+  el("method").value = method;
+  el("nativeProfile").value = data.native_profile || "stable";
+  showSelection(method);
   render("baseline",data.baseline);
 
   for (const key of Object.keys(names)) {
@@ -322,7 +377,7 @@ async function poll() {
    "COMPLETE","PARTIAL","FAILED","INTERRUPTED"
   ].includes(data.status);
 
-  el("run").disabled = !terminal;
+  setBusy(!terminal);
   el("upload").value = 100;
 
   if (el("preview").hidden) {
@@ -353,13 +408,13 @@ el("recover").onclick = () => {
  drawing = "";
  el("preview").hidden = true;
  el("boxes").hidden = true;
- el("run").disabled = true;
+ setBusy(true);
  poll();
 };
 
 if (rid) {
  saveId(rid);
- el("run").disabled = true;
+ setBusy(true);
  poll();
 }
 

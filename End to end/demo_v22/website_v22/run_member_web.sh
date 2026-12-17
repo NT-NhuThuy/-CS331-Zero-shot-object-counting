@@ -21,7 +21,7 @@ export TRANSFORMERS_OFFLINE=1
 export MPLBACKEND=Agg
 
 exec 9>"$NEW/locks/gpu152_demo.lock"
-flock -n 9 || exit 2
+flock -n 9 || { echo BLOCKED_RESOURCE; exit 2; }
 
 IFS=, read -r FREE UTIL <<< "$(nvidia-smi -i 0 --query-gpu=memory.free,utilization.gpu --format=csv,noheader,nounits)"
 

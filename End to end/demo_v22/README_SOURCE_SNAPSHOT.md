@@ -1,7 +1,7 @@
 # UNICOUNT V2.2 — GPU152 source snapshot
 Status: source review / migration snapshot (not a standalone installer or a verified deployment on a new machine).
 
-This snapshot preserves the active GPU152 web and inference bridge sources, the C2 P0 and C3 FQIE V3 release sources, and the P1/P2/P3/P23/P6 experimental scripts. It does not change model logic or integrate the experimental P23/P6 into the stable web. The web still runs all methods by default. Do not report this snapshot as tested on a different host.
+This snapshot preserves the active GPU152 web and inference bridge sources, the C2 P0 and C3 FQIE V3 release sources, and the P1/P2/P3/P23/P6 experimental scripts. The paired web revision adds baseline + one selected method and an explicit experimental P23 option for UNICOUNT. Stable is the default; compare-all remains available. P6 is not integrated. See README_SELECTED_DEMO.md. The paired revision passed CPU contract tests only; it is not verified on a GPU or a different host.
 
 ## Required before launching on another machine
 - Recreate the actual deployed configurations `configs/c2.gpu152.json` and `configs/c3.gpu152.json` from the authorized GPU152 workspace; the `sources/configs/` files are older input configs, not replacements.
@@ -13,4 +13,4 @@ This snapshot preserves the active GPU152 web and inference bridge sources, the 
 - Verify source and model hashes and run real GPU acceptance for all methods before claiming portability. The current web source binds to local port 17862 on the original server and expects its existing GPU environment.
 
 ## Publication
-Review internal server paths, third-party source licensing and credentials before making the snapshot public. Do not commit weights, environments, request images, private logs or job directories. Backup scripts, absolute symlinks and the copied third-party dependency installation have been omitted; keep the original source-review ZIP privately as the reference. SOURCE_SHA256SUMS contains hashes of preserved files from that ZIP, not a full asset lock. No new GPU run was performed during this packaging.
+Review internal server paths, third-party source licensing and credentials before making the snapshot public. Do not commit weights, environments, request images, private logs or job directories. Backup scripts, absolute symlinks and the copied third-party dependency installation have been omitted; keep the original source-review ZIP privately as the reference. SOURCE_SHA256SUMS contains the current source hashes (the original snapshot remains in Git history), not a full asset lock. No new GPU run was performed during this packaging.

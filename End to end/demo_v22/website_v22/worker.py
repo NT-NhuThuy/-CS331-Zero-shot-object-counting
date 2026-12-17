@@ -5,13 +5,14 @@ import json
 import time
 import signal
 import hashlib
+import math
 import subprocess
 from pathlib import Path
+from demo_contract import KEYS, selection, requested_keys
 
 WEB = Path(__file__).resolve().parent
 NEW = WEB.parent
 
-KEYS = ("baseline", "unicount_v2", "thu", "loc", "thuy")
 
 
 def load(p):
@@ -32,6 +33,8 @@ def sha(p):
 
 def record(count, seconds, **extra):
     assert type(count) is int and count >= 0
+    seconds = float(seconds)
+    assert math.isfinite(seconds) and seconds >= 0
     return {
         "status": "COMPLETE",
         "count": count,
@@ -87,6 +90,103 @@ def execute(cmd, log, limit, fds):
     return time.monotonic() - started
 
 
+def retry_selected(cmd, log, limit, fds, output, on_wait, on_run):
+    """Retry only a preflight resource rejection, never a started inference."""
+    deadline = time.monotonic() + 900
+    while True:
+        try:
+            return execute(cmd, log, limit, fds)
+        except RuntimeError as exc:
+            blocked = (
+                "exit=2," in str(exc)
+                and log.is_file()
+                and "BLOCKED_RESOURCE" in log.read_text().splitlines()
+                and not output.exists()
+            )
+            if not blocked:
+                raise
+            if deadline - time.monotonic() < 30:
+                raise RuntimeError("GPU waiting limit reached") from exc
+            log.rename(log.with_name(f"{log.stem}.blocked.{time.time_ns()}.log"))
+            on_wait()
+            time.sleep(30)
+            on_run()
+
+
+def verify_selected_receipt(data, meta, method):
+    assert data["schema"] == "unicount.gpu152.selected.v1"
+    assert data["status"] == "COMPLETE" and data["method"] == method
+    for k in ("request_id", "image_sha256", "query"):
+        assert data[k] == meta[k]
+    assert data["gt_used"] is False
+    session = Path(data["session"]).resolve()
+    assert session.parent == (NEW / "port_stage/runtime_bridge/generalized_sessions").resolve()
+    assert session.is_dir()
+    assert type(data["count"]) is int and data["count"] >= 0
+    return session
+
+
+def run_selected(folder, meta, results, method, profile, fds, running, update):
+    def phase_command(phase, key, output, log, limit, cmd):
+        def waiting():
+            results[key]["status"] = "WAITING_GPU"
+            meta["stage"] = phase + "_WAITING_GPU"
+            update()
+        def start():
+            running((key,), phase)
+        start()
+        return retry_selected(cmd, log, limit, fds, output, waiting, start)
+
+    baseline = folder / "baseline_response.json"
+    cmd = ["bash", str(WEB / "run_selected_web.sh"), "baseline", str(folder)]
+    wall = phase_command("BASELINE", "baseline", baseline, folder / "baseline.log", 1800, cmd)
+    base = load(baseline)
+    session = verify_selected_receipt(base, meta, "baseline")
+    results["baseline"] = record(base["count"], base["runtime_seconds"],
+                                 stage_wall_seconds=wall, evidence=str(baseline))
+    meta["baseline_session"] = str(session)
+    # Persist baseline before launching any optional method.
+    update()
+
+    if method in ("unicount_v2", "thu"):
+        output = folder / "selected_response.json"
+        cmd = ["bash", str(WEB / "run_selected_web.sh"), method, str(folder)]
+        limit = 6600 if method == "unicount_v2" else 900
+        wall = phase_command(method.upper(), method, output, folder / f"{method}.log", limit, cmd)
+        data = load(output)
+        assert verify_selected_receipt(data, meta, method) == session
+        assert data["query_id"] == base["query_id"]
+        assert data["detector_protocol_sha256"] == base["detector_protocol_sha256"]
+        assert data["shared_baseline"] is True
+        extras = {k: data[k] for k in (
+            "route", "additional_cpu_seconds", "stage_wall_seconds", "native_executed",
+            "native_profile_requested", "native_profile_effective", "p23_native_actions",
+            "p23_resident_hits", "p23_trace") if k in data}
+        if method == "unicount_v2":
+            assert data["native_profile_requested"] == profile
+        results[method] = record(data["count"], data["runtime_seconds"],
+                                 shared_baseline=True, selected_wall_seconds=wall,
+                                 evidence=str(output), **extras)
+    else:
+        work = folder / method
+        cmd = ["bash", str(WEB / "run_member_web.sh"), method, "--image",
+               str(folder / "input.png"), "--query", meta["query"], "--sha",
+               meta["image_sha256"], "--request-id", folder.name, "--work", str(work)]
+        wall = phase_command(method.upper(), method, work, folder / f"{method}.log", 5400, cmd)
+        data = load(work / "response.json")
+        assert data["status"] == "COMPLETE" and data["method"] == method
+        for k in ("request_id", "image_sha256", "query"):
+            assert data[k] == meta[k]
+        if method == "loc":
+            assert data["gpu_only_verified"] is True
+            assert data["effective_policy"] == "resident"
+        results[method] = record(data["count"], wall,
+                                 startup_seconds=data["startup_seconds"],
+                                 inference_seconds=data["inference_seconds"],
+                                 evidence=data["evidence"], shared_baseline=False)
+    update()
+
+
 def main():
     folder = Path(sys.argv[1]).resolve()
     fds = tuple(int(x) for x in sys.argv[2:])
@@ -105,6 +205,8 @@ def main():
         save(folder / "job.json", meta)
 
     def running(keys, stage):
+        nonlocal active
+        active = keys
         meta["stage"] = stage
         for k in keys:
             results[k]["status"] = "RUNNING"
@@ -114,7 +216,20 @@ def main():
 
     try:
         assert sha(image) == digest
+        method, profile = selection(meta)
+        if method != "all":
+            assert os.environ.get("UNICOUNT_RESUME_RID") != rid, "Legacy resume supports compare-all only"
+            selected_keys = requested_keys(method)
+            assert all(results[k]["status"] == "WAITING" for k in selected_keys)
+            assert all(results[k]["status"] == "SKIPPED" for k in KEYS if k not in selected_keys)
+            run_selected(folder, meta, results, method, profile, fds, running, update)
+            assert all(results[k]["status"] == "COMPLETE" for k in selected_keys)
+            assert all(results[k]["status"] == "SKIPPED" for k in KEYS if k not in selected_keys)
+            meta["status"] = "COMPLETE"
+            meta["stage"] = "FINISHED"
+            return
 
+        # Legacy compare-all and recovery contract retained.
         active = ("baseline", "unicount_v2", "thu")
         if not (os.environ.get("UNICOUNT_RESUME_RID") == rid):
             running(active, "GROUP_A")
@@ -246,7 +361,7 @@ def main():
     except Exception as exc:
 
         for k in active:
-            if results[k]["status"] == "RUNNING":
+            if results[k]["status"] in ("RUNNING", "WAITING_GPU"):
                 results[k]["status"] = "FAILED"
 
         for r in results.values():

@@ -37,6 +37,7 @@ def load(p):
     return json.loads(p.read_text())
 
 meta = load(job / "job.json")
+assert meta.get("selected_method", "all") == "all", "Legacy resume supports compare-all only"
 assert meta["status"] in ("FAILED", "PARTIAL")
 
 digest = hashlib.sha256(image.read_bytes()).hexdigest()

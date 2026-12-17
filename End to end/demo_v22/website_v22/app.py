@@ -13,6 +13,7 @@ from pathlib import Path
 from urllib.parse import urlsplit, parse_qs
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from PIL import Image, ImageOps
+from demo_contract import KEYS, METHODS, PROFILES, validate_selection, selection, requested_keys
 
 WEB = Path(__file__).resolve().parent
 NEW = WEB.parent
@@ -21,7 +22,6 @@ JOBS.mkdir(mode=0o700, exist_ok=True)
 
 MAX_BYTES = 20 * 1024 * 1024
 MAX_PIXELS = 25_000_000
-KEYS = ("baseline", "unicount_v2", "thu", "loc", "thuy")
 
 LOCK = threading.Lock()
 
@@ -111,8 +111,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.json(200, {
                 "status": "OK",
                 "version": "2.2",
+                "revision": "selected-method-v1",
                 "backend": "GPU152",
-                "methods": list(KEYS)
+                "methods": list(KEYS),
+                "comparison_methods": list(METHODS),
+                "native_profiles": list(PROFILES)
             })
 
         m = re.fullmatch(
@@ -144,9 +147,12 @@ class Handler(BaseHTTPRequestHandler):
                 meta["status"] = "INTERRUPTED"
 
                 for r in meta["results"].values():
-                    if r["status"] == "RUNNING":
+                    if r["status"] in ("RUNNING", "WAITING_GPU"):
                         r["status"] = "INTERRUPTED"
 
+        method, profile = selection(meta)
+        meta["selected_method"] = method
+        meta["native_profile"] = profile
         results = meta.pop("results")
 
         meta["baseline"] = results["baseline"]
@@ -169,7 +175,15 @@ class Handler(BaseHTTPRequestHandler):
         if parts.path != "/jobs":
             return self.error(404, "Not found")
 
-        q = parse_qs(parts.query)
+        q = parse_qs(parts.query, keep_blank_values=True)
+
+        try:
+            if any(len(q.get(k, [])) > 1 for k in ("method", "native_profile")):
+                raise ValueError("Duplicate selection parameters")
+            method, profile = validate_selection(q.get("method", ["all"])[0],
+                                                 q.get("native_profile", ["stable"])[0])
+        except ValueError as exc:
+            return self.error(400, str(exc))
 
         rid = q.get("request_id", [""])[0]
         query = q.get("query", [""])[0].strip()
@@ -214,6 +228,7 @@ class Handler(BaseHTTPRequestHandler):
                 if (
                     old["query"] != query
                     or old["image_sha256"] != digest
+                    or selection(old) != (method, profile)
                 ):
                     return self.error(409, "Request conflict")
 
@@ -248,8 +263,11 @@ class Handler(BaseHTTPRequestHandler):
                     "started_at": time.time(),
                     "status": "RUNNING",
                     "stage": "ACCEPTED",
+                    "selected_method": method,
+                    "native_profile": profile,
                     "results": {
-                        k: empty() for k in KEYS
+                        k: {**empty(), "status": "WAITING" if k in requested_keys(method) else "SKIPPED"}
+                        for k in KEYS
                     }
                 }
 
