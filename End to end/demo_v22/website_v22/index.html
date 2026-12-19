@@ -57,7 +57,7 @@ canvas{max-width:100%;height:auto}
  <option value="unicount_v2">UNICOUNT V2</option>
  <option value="thu">THU — C1</option>
  <option value="loc">LOC — C2 P0 Resident</option>
- <option value="thuy">THUY — FQIE V3</option>
+ <option value="thuy">THUY — FQIE</option>
  <option value="all">All methods (full benchmark)</option>
 </select>
 <div id="profileRow">
@@ -117,7 +117,7 @@ const names = {
  unicount_v2:"UNICOUNT V2",
  thu:"THU — C1",
  loc:"LOC — C2 P0 Resident",
- thuy:"THUY — FQIE V3"
+ thuy:"THUY — FQIE"
 };
 
 const cards = {};
@@ -182,6 +182,7 @@ function render(key,result) {
  result = result || {};
  const card = cards[key];
  const status = result.status || "WAITING";
+ if (key === "thuy") card.querySelector("strong").textContent = names[key] + (result.method_version ? " " + result.method_version.toUpperCase() : "");
 
  card.className = "card "+status.toLowerCase();
 

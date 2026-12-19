@@ -1,0 +1,10 @@
+{
+  "bert_dir": "/mlcv1/WorkingSpace/Personal/core_baotg/thuy/ZOC/CountGDPlusPlus_restored/checkpoints/bert-base-uncased",
+  "countgd_checkpoint": "/mlcv1/WorkingSpace/Personal/core_baotg/thuy/ZOC/CountGDPlusPlus_restored/checkpoints/countgd_plusplus.pth",
+  "countgd_repo": "/mlcv1/WorkingSpace/Personal/core_baotg/thuy/ZOC/CountGDPlusPlus_restored",
+  "cycle_model": "/mlcv1/WorkingSpace/Personal/core_baotg/thuy/ZOC/checkpoints/cyclegrpo_smoke_20261027/CycleGRPO-4B",
+  "cycle_source": "/mlcv1/WorkingSpace/Personal/core_baotg/thuy/ZOC/external/CycleGRPO_a0a45c561310",
+  "detector_python": "/mlcv1/WorkingSpace/Personal/core_baotg/thuy/ZOC/countgd_runtime_v2/venv/bin/python",
+  "samtok_aux": "/mlcv1/WorkingSpace/Personal/core_baotg/thuy/ZOC/checkpoints/cyclegrpo_smoke_20261027/SAMTok_aux",
+  "verifier_python": "/mlcv1/WorkingSpace/Personal/core_baotg/thuy/DIFFUSION_STATE/.venv/bin/python"
+}

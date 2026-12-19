@@ -183,7 +183,8 @@ def run_selected(folder, meta, results, method, profile, fds, running, update):
         results[method] = record(data["count"], wall,
                                  startup_seconds=data["startup_seconds"],
                                  inference_seconds=data["inference_seconds"],
-                                 evidence=data["evidence"], shared_baseline=False)
+                                 evidence=data["evidence"], shared_baseline=False,
+                                 **({"method_version": data["method_version"]} if method == "thuy" and "method_version" in data else {}))
     update()
 
 
@@ -345,7 +346,8 @@ def main():
                 wall,
                 startup_seconds=data["startup_seconds"],
                 inference_seconds=data["inference_seconds"],
-                evidence=data["evidence"]
+                evidence=data["evidence"],
+                **({"method_version": data["method_version"]} if method == "thuy" and "method_version" in data else {})
             )
 
             update()
