@@ -10,6 +10,8 @@ from PIL import Image
 
 from countlab.integrations import countgd_official as official
 from countlab.integrations.countgd_native import NativeCountGD, PROTOCOL_ID as NATIVE_ID
+from countlab.integrations.online import execute_online
+from countlab.integrations.preflight import inspect
 from countlab.method.schema import parse_input
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -50,6 +52,27 @@ def image(tmp_path):
     return path
 
 
+def test_two_forwards_preserve_schema_geometry_and_provenance(image):
+    cfg = config(); engine = FixtureEngine()
+    provider = official.OfficialCountGD(cfg["official_countgd"], engine=engine)
+    manifest, result = execute_online(image_path=image, query="chair", image_id="synthetic",
+        query_id="p02", config=cfg, backend=provider)
+    assert engine.calls == [("chair .", []), ("chair .", engine.fixture["selected_pseudo_resized_xyxy"])]
+    assert len(manifest["baseline"]) == result["count"] == 2
+    assert manifest["baseline"][0]["box_xyxy"] == [30, 20, 70, 60]
+    assert manifest["baseline"][1]["box_xyxy"] == [0, 20, 20, 60]
+    parse_input(manifest)
+    trace = manifest["metadata"]["detector_runs"][0]
+    assert trace["detector_calls"] == 2 and trace["initial_exemplars"] == 0
+    assert trace["original_size"] == [100, 80] and trace["resized_size"] == [200, 160]
+    assert trace["peak_vram_bytes"] is None
+    assert trace["caption_sha256"] == hashlib.sha256(b"chair .").hexdigest()
+    assert provider.provenance["evidence_level"] == "SOFTWARE_CONTRACT_TEST"
+    assert provider.provenance["asset_validation"] == "NOT_CHECKED_TEST_DOUBLE"
+    assert result["evidence_trace"][-1]["stage"] == "software_contract_test"
+    assert manifest["metadata"]["backend_protocol"] == official.PROTOCOL_ID
+    assert any("HOLD for V14 parity" in s for s in result["limitations"])
+    assert not any("uses no pseudo" in s for s in result["limitations"])
 
 
 def test_ids_are_stable_and_namespaced_by_image_query_role_view_and_offset(image):
@@ -149,6 +172,13 @@ def test_protocol_digest_mismatch_rejected():
         official.OfficialCountGD(cfg, engine=FixtureEngine())
 
 
+def test_missing_assets_fail_before_torch_or_model_loading():
+    cfg = config()["official_countgd"]
+    with pytest.raises(RuntimeError, match="assets BLOCKED"):
+        official.OfficialCountGD(cfg)
+    result = inspect(json.loads((ROOT / "configs/integrations/official_pseudo3_example.json").read_text()))
+    assert result["status"] == "BLOCKED" and result["parity_status"] == "HOLD for V14 parity"
+    assert any("checkpoint_sha256" in b for b in result["blockers"])
 
 
 @pytest.mark.parametrize("where", ["config", "raw"])
@@ -161,10 +191,33 @@ def test_gt_fields_fail_before_becoming_inference_evidence(image, where):
         provider.infer(image, "chair")
 
 
+def test_official_selection_cannot_relabel_a_no_pseudo_provider(image):
+    class WrongProvider:
+        protocol_id = NATIVE_ID
+    with pytest.raises(ValueError, match="backend does not match"):
+        execute_online(image_path=image, query="chair", image_id="im", query_id="q",
+                       config=config(), backend=WrongProvider())
 
 
+def test_runner_rejects_provider_with_different_checkpoint_protocol_hash(image):
+    requested = config(); loaded = config()
+    loaded["official_countgd"]["protocol"]["checkpoint_sha256"] = "d" * 64
+    loaded["official_countgd"]["protocol_sha256"] = official.canonical_sha(loaded["official_countgd"]["protocol"])
+    engine = FixtureEngine()
+    provider = official.OfficialCountGD(loaded["official_countgd"], engine=engine)
+    with pytest.raises(ValueError, match="protocol hash differs"):
+        execute_online(image_path=image, query="chair", image_id="im", query_id="q",
+                       config=requested, backend=provider)
+    assert engine.calls == []
 
 
+def test_runner_rejects_gt_before_detector_calls(image):
+    cfg = config(); cfg["metadata"] = {"gt_count": 42}
+    engine = FixtureEngine()
+    provider = official.OfficialCountGD(cfg["official_countgd"], engine=engine)
+    with pytest.raises(ValueError, match="GT/label"):
+        execute_online(image_path=image, query="chair", image_id="im", query_id="q", config=cfg, backend=provider)
+    assert engine.calls == []
 
 
 def test_missing_hashes_and_malformed_config_cannot_be_ready():
